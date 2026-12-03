@@ -72,7 +72,7 @@ public static class AuthEndpoints
 
     // ---------- Helpers ----------
 
-    private static IResult Problem(
+    internal static IResult Problem(
         int status,
         string code,
         string title,
@@ -94,7 +94,7 @@ public static class AuthEndpoints
             extensions: extensions);
     }
 
-    private static UserDto ToDto(User user) =>
+    internal static UserDto ToDto(User user) =>
         new(
             user.Id,
             user.DisplayName,
@@ -102,9 +102,10 @@ public static class AuthEndpoints
             user.Email,
             user.Role,
             user.EmailVerified,
-            user.Gender);
+            user.Gender,
+            user.HasPassword);
 
-    private static async Task<AuthResponse> IssueTokens(
+    internal static async Task<AuthResponse> IssueTokens(
         User user,
         MindPalDbContext db,
         TokenService tokens,
@@ -131,7 +132,7 @@ public static class AuthEndpoints
     }
 
     // Daily active users: Asia/Karachi = UTC+5.
-    private static async Task MarkActive(
+    internal static async Task MarkActive(
         Guid userId,
         MindPalDbContext db,
         CancellationToken ct)
@@ -777,6 +778,7 @@ public static class AuthEndpoints
 
         token.UsedAt = now;
         user.PasswordHash = PasswordHasher.Hash(newPassword);
+        user.HasPassword = true; // a Google account can choose a password this way
         user.UpdatedAt = now;
         user.FailedLoginCount = 0;
         user.LockedUntil = null;
@@ -1134,6 +1136,16 @@ public static class AuthEndpoints
         if (user is null || user.Status != "active")
         {
             return Problem(401, "invalid_token", "Token is invalid");
+        }
+
+        // Accounts made with Google have no password to change. They can choose
+        // one with "Forgot password" on the sign-in screen.
+        if (!user.HasPassword)
+        {
+            return Problem(
+                400,
+                "no_password_set",
+                "This account signs in with Google.");
         }
 
         var currentPassword = req.CurrentPassword ?? "";

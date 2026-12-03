@@ -35,7 +35,10 @@ public record UserDto(
     string Email,
     string Role,
     bool EmailVerified,
-    string Gender);
+    string Gender,
+    bool HasPassword = true);
+
+public record GoogleLoginRequest(string? IdToken);
 
 public record AuthResponse(
     string AccessToken,

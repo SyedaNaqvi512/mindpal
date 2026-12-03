@@ -5,7 +5,7 @@ using MindPal.Api.Services;
 
 namespace MindPal.Api.Auth;
 
-public record DeleteAccountRequest(string? Password);
+public record DeleteAccountRequest(string? Password, string? GoogleIdToken = null);
 
 public static class AccountEndpoints
 {
@@ -36,6 +36,7 @@ public static class AccountEndpoints
         DeleteAccountRequest req,
         ClaimsPrincipal principal,
         MindPalDbContext db,
+        IGoogleTokenVerifier google,
         CancellationToken ct)
     {
         if (!Guid.TryParse(principal.FindFirstValue("sub"), out var id))
@@ -46,9 +47,26 @@ public static class AccountEndpoints
         if (user is null || !AccountDeletion.CanSignIn(user.Status))
             return Problem(401, "invalid_token", "Token is invalid");
 
-        var password = req.Password ?? "";
+        // Accounts made with Google confirm with a fresh Google sign-in instead
+        // of a password.
+        if (!user.HasPassword)
+        {
+            var idToken = req.GoogleIdToken ?? "";
+            var identity = idToken.Length is > 0 and <= GoogleTokenVerifier.MaxTokenLength
+                ? await google.VerifyAsync(idToken, ct)
+                : null;
 
-        if (password.Length == 0 || password.Length > 200)
+            if (identity is null ||
+                user.GoogleSubject is null ||
+                identity.Subject != user.GoogleSubject)
+            {
+                return Problem(
+                    400,
+                    "invalid_google_token",
+                    "Google could not confirm it is you.");
+            }
+        }
+        else if ((req.Password ?? "").Length is 0 or > 200)
         {
             return Problem(
                 400,
@@ -58,7 +76,7 @@ public static class AccountEndpoints
                 new Dictionary<string, string[]> { ["password"] = ["Enter your password."] });
         }
 
-        if (!PasswordHasher.Verify(password, user.PasswordHash))
+        else if (!PasswordHasher.Verify(req.Password ?? "", user.PasswordHash))
         {
             return Problem(
                 400,

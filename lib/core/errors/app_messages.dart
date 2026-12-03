@@ -22,6 +22,8 @@ class AppMessages {
   static const tooManyRequests =
       'Too many attempts. Please wait a few minutes and try again.';
   static const generic = 'Something went wrong. Please try again.';
+  static const googleFailed =
+      'Google sign-in did not work. Check your connection and try again.';
   static const sessionExpired = 'Your session has expired. Please sign in again.';
   static const checkDetails =
       'Please check the details you entered and try again.';
@@ -60,6 +62,20 @@ class AppMessages {
     'reset_attempts_exceeded':
         'Too many wrong codes. Tap "Send a new code" to get a fresh one.',
     'invalid_current_password': 'Your current password is not correct.',
+    'invalid_google_token':
+        'Google could not confirm it is you. Please try again.',
+    'google_email_not_verified':
+        'The e-mail of this Google account is not verified. Verify it with '
+            'Google, or use another account.',
+    'google_conflict':
+        'This MindPal account is already linked to a different Google '
+            'account.',
+    'google_not_configured':
+        'Sign in with Google is not available right now. Use your e-mail and '
+            'password instead.',
+    'no_password_set':
+        'This account signs in with Google, so it has no password to change. '
+            'To add one, use "Forgot password" on the sign-in screen.',
     'same_password':
         'Your new password must be different from your current password.',
     'empty_update': 'Change your name or picture first, then save.',

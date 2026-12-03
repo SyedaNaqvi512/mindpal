@@ -42,6 +42,8 @@ public class MindPalDbContext(DbContextOptions<MindPalDbContext> options) : DbCo
                 .HasDefaultValue("unspecified");
             e.Property(x => x.Email).HasColumnType("citext");
             e.Property(x => x.PasswordHash).HasMaxLength(100);
+            e.Property(x => x.GoogleSubject).HasMaxLength(64);
+            e.Property(x => x.HasPassword).HasDefaultValue(true);
             e.Property(x => x.Role).HasMaxLength(10).HasDefaultValue("user");
             e.Property(x => x.Status).HasMaxLength(16).HasDefaultValue("active");
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
@@ -49,6 +51,10 @@ public class MindPalDbContext(DbContextOptions<MindPalDbContext> options) : DbCo
 
             e.HasIndex(x => x.Email).IsUnique().HasDatabaseName("ux_users_email");
             e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_users_created_at");
+            e.HasIndex(x => x.GoogleSubject)
+                .IsUnique()
+                .HasFilter("google_subject IS NOT NULL")
+                .HasDatabaseName("ux_users_google_subject");
             e.HasIndex(x => x.DeletionRequestedAt)
                 .HasFilter("status = 'pending_deletion'")
                 .HasDatabaseName("ix_users_deletion_due");

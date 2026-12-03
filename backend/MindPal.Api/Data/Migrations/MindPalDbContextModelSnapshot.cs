@@ -397,6 +397,17 @@ namespace MindPal.Api.Data.Migrations
                         .HasDefaultValue("unspecified")
                         .HasColumnName("gender");
 
+                    b.Property<string>("GoogleSubject")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("google_subject");
+
+                    b.Property<bool>("HasPassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("has_password");
+
                     b.Property<DateTime?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
@@ -441,6 +452,11 @@ namespace MindPal.Api.Data.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
+
+                    b.HasIndex("GoogleSubject")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_google_subject")
+                        .HasFilter("google_subject IS NOT NULL");
 
                     b.ToTable("users", null, t =>
                         {

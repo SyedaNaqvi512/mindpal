@@ -8,6 +8,7 @@ import '../../applock/services/app_lock_service.dart';
 import '../../auth/services/auth_service.dart';
 import '../../consent/services/consent_service.dart';
 import '../../reminders/services/reminder_service.dart';
+import '../services/profile_store.dart';
 import '../../widget/widget_bridge.dart';
 
 /// FR-34: permanently delete the account and clear the data on this phone.
@@ -34,7 +35,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     super.dispose();
   }
 
-  bool get _ready => _understood && _password.text.isNotEmpty && !_busy;
+  /// An account made with Google has no password: it confirms with Google.
+  bool get _withGoogle => ProfileStore.instance.profile.value?.hasPassword == false;
+
+  bool get _ready => _understood && (_withGoogle || _password.text.isNotEmpty) && !_busy;
 
   Future<void> _delete() async {
     setState(() {
@@ -46,9 +50,15 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final navigator = Navigator.of(context);
 
     try {
-      final res = await AuthService.instance.authorizedPost('/me/delete', {
-        'password': _password.text,
-      });
+      final Map<String, dynamic> body;
+      if (_withGoogle) {
+        final idToken = await AuthService.instance.googleIdTokenForConfirm();
+        if (idToken == null) return; // closed Google's sheet: nothing happens
+        body = {'googleIdToken': idToken};
+      } else {
+        body = {'password': _password.text};
+      }
+      final res = await AuthService.instance.authorizedPost('/me/delete', body);
 
       if (res.statusCode != 202 && res.statusCode != 200) {
         final d = decodeJson(res.body);
@@ -146,7 +156,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               'are erased now. They cannot be recovered.',
             ),
             const SizedBox(height: 16),
-            TextField(
+            if (_withGoogle)
+              Text(
+                'You sign in with Google. When you tap Delete, Google will ask '
+                'you to confirm that it is you.',
+                style: text.bodyMedium,
+              )
+            else
+              TextField(
               controller: _password,
               obscureText: _hide,
               onChanged: (_) => setState(() {}),

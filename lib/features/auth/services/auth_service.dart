@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/errors/app_messages.dart';
 import '../../account/models/user_profile.dart';
+import 'google_sign_in_service.dart';
 
 class AuthException implements Exception {
   AuthException(this.message, {this.code});
@@ -86,6 +87,12 @@ class AuthService {
   final http.Client _client = http.Client();
   String? _access;
 
+  /// Where Google ID tokens come from. Tests replace this with a fake.
+  GoogleIdTokenSource googleSource = PhoneGoogleSignIn();
+
+  /// Whether this build can sign in with Google (it has a client id).
+  bool get googleAvailable => googleSource.available;
+
   Future<bool> isSignedIn() async {
     try {
       final t = await _storage.read(key: _kRefresh);
@@ -135,6 +142,25 @@ class AuthService {
     }
     throw _error(data, r.statusCode);
   }
+
+  /// Sign in (or create the account) with Google. Returns false when the person
+  /// closed Google's sheet. The server checks the token itself; Google has
+  /// already verified the e-mail, so no code is needed.
+  Future<bool> loginWithGoogle() async {
+    final idToken = await googleSource.getIdToken();
+    if (idToken == null) return false;
+    final r = await _post('/auth/google', {'idToken': idToken});
+    final data = decodeJson(r.body);
+    if (r.statusCode == 200) {
+      await _saveSession(data);
+      return true;
+    }
+    throw _error(data, r.statusCode);
+  }
+
+  /// A fresh Google token to confirm a sensitive step (deleting the account)
+  /// for an account that has no password. Null when the person closed the sheet.
+  Future<String?> googleIdTokenForConfirm() => googleSource.getIdToken();
 
   /// Checks the emailed code. On success the user is signed in.
   Future<void> verifyEmail(String email, String code) async {
@@ -338,6 +364,7 @@ class AuthService {
             .timeout(const Duration(seconds: 10));
       }
     } catch (_) {}
+    await googleSource.signOut();
     await _clear();
   }
 
