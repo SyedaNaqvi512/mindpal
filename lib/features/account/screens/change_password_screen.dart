@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../auth/services/auth_service.dart';
 import '../models/password_rules.dart';
+import '../services/profile_store.dart';
 import '../widgets/password_checklist.dart';
 import '../../../core/widgets/toast.dart';
 
@@ -52,6 +53,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+
+    // An account made with Google has no password to change.
+    if (ProfileStore.instance.profile.value?.hasPassword == false) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Change password')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'You sign in with Google, so this account has no MindPal '
+              'password to change.\n\nIf you would like a password as well, '
+              'sign out and use "Forgot password" on the sign-in screen. '
+              'It sends a code to your e-mail.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+        ),
+      );
+    }
 
     InputDecoration deco(String label) => InputDecoration(
           labelText: label,

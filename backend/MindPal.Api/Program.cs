@@ -57,6 +57,14 @@ if (string.IsNullOrWhiteSpace(jwt.Key) ||
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<TokenService>();
 
+// Sign in with Google: the server checks Google's ID token itself. Set
+// Google:ClientId (the Web application client id; several can be separated by
+// commas) with user secrets or the environment variable Google__ClientId.
+builder.Services.AddSingleton(
+    builder.Configuration.GetSection("Google").Get<GoogleOptions>() ?? new GoogleOptions());
+builder.Services.AddSingleton<IGoogleKeyProvider, HttpGoogleKeyProvider>();
+builder.Services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
+
 builder.Services.AddAuthentication(
         JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
@@ -291,6 +299,7 @@ app.MapGet("/health/ready", async (
             statusCode: 503));
 
 app.MapAuth();
+app.MapGoogleAuth();
 app.MapConsents();
 app.MapReflection();
 app.MapFollowUp();

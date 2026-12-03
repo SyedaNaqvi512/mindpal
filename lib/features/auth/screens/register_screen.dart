@@ -10,6 +10,7 @@ import '../../account/models/avatars.dart';
 import '../../account/models/password_rules.dart';
 import '../../account/widgets/password_checklist.dart';
 import '../services/auth_service.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'verify_email_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -145,6 +146,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 12),
             ],
             BusyButton(label: 'Create account', busy: _busy, onPressed: _submit),
+            GoogleSignInButton(
+              enabled: !_busy,
+              onSignedIn: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                widget.onSignedIn();
+              },
+            ),
           ],
         ),
       ),

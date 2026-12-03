@@ -7,6 +7,7 @@ import '../../../core/validation/validators.dart';
 import '../../../core/widgets/password_field.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import 'verify_email_screen.dart';
@@ -125,6 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 12),
             ],
             BusyButton(label: 'Sign in', busy: _busy, onPressed: _submit),
+            GoogleSignInButton(onSignedIn: widget.onSignedIn, enabled: !_busy),
             const SizedBox(height: 8),
             TextButton(
               onPressed: _busy

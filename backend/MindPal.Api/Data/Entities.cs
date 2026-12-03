@@ -10,6 +10,11 @@ public class User
     public string Gender { get; set; } = "unspecified";
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";
+    // Sign in with Google: Google's stable id for the person (the "sub" claim),
+    // or null. Accounts created with Google have no password the person knows
+    // (HasPassword is false) until they choose one with "Forgot password".
+    public string? GoogleSubject { get; set; }
+    public bool HasPassword { get; set; } = true;
     public string Role { get; set; } = "user";               // user | admin
     public string Status { get; set; } = "active";           // active | suspended | pending_deletion
     public bool EmailVerified { get; set; }

@@ -8,6 +8,7 @@ class UserProfile {
     required this.gender,
     required this.avatarId,
     required this.emailVerified,
+    this.hasPassword = true,
   });
 
   final String id;
@@ -16,6 +17,9 @@ class UserProfile {
   final String gender;
   final int avatarId;
   final bool emailVerified;
+
+  /// False for an account made with Google that has not chosen a password.
+  final bool hasPassword;
 
   factory UserProfile.fromJson(Map<String, dynamic> j) {
     final gender = (j['gender'] as String?) ?? Gender.unspecified;
@@ -27,6 +31,7 @@ class UserProfile {
       gender: gender,
       avatarId: avatar,
       emailVerified: (j['emailVerified'] as bool?) ?? false,
+      hasPassword: (j['hasPassword'] as bool?) ?? true,
     );
   }
 }
