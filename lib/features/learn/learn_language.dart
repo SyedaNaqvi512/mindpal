@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/user_scope.dart';
+
 /// The language the Learn articles are read in: 'en' or 'ur' (Urdu). It is a
 /// plain notifier, not Riverpod, so the Learn screens work in simple widget
 /// tests with no ProviderScope. Only this one choice is saved on the phone.
@@ -15,7 +17,7 @@ bool get learnIsUrdu => learnLanguage.value == 'ur';
 
 /// Call once in main() after SharedPreferences has loaded.
 void loadLearnLanguage(SharedPreferences prefs) {
-  final v = prefs.getString(kLearnLanguageKey);
+  final v = prefs.getString(UserScope.key(kLearnLanguageKey));
   learnLanguage.value = v == 'ur' ? 'ur' : 'en';
 }
 
@@ -24,7 +26,8 @@ Future<void> setLearnLanguage(String code) async {
   learnLanguage.value = value;
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kLearnLanguageKey, value);
+    await prefs.setString(UserScope.key(kLearnLanguageKey), value);
+    if (UserScope.currentId != null) await prefs.setString(kLearnLanguageKey, value);
   } catch (_) {
     // The choice still works for this session.
   }

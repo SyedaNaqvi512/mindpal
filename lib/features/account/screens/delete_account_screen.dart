@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/database/database_service.dart';
+import '../../../core/user_scope.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../applock/services/app_lock_service.dart';
 import '../../auth/services/auth_service.dart';
@@ -78,10 +79,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       await AppLockService.instance.reset();
       await ReminderService.instance.clear();
 
+      // Remove this account's settings only. Other accounts on the phone and
+      // the phone's own settings (theme, language) stay.
       final prefs = ref.read(sharedPreferencesProvider);
-      for (final key in prefs.getKeys().toList()) {
-        if (key != ThemeController.prefsKey) {
-          await prefs.remove(key);
+      final id = UserScope.currentId;
+      if (id != null) {
+        for (final key in prefs.getKeys().toList()) {
+          if (UserScope.belongsTo(key, id)) await prefs.remove(key);
         }
       }
 

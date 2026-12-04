@@ -90,23 +90,13 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          'G',
-                          style: TextStyle(
-                            color: Color(0xFF4285F4),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            height: 1.1,
-                          ),
-                        ),
+                      // The official four-colour Google "G", unchanged.
+                      Image.asset(
+                        'assets/brand/google_g.png',
+                        width: 22,
+                        height: 22,
+                        excludeFromSemantics: true,
+                        errorBuilder: (context, error, stack) => const SizedBox(width: 22, height: 22),
                       ),
                       const SizedBox(width: 10),
                       const Text('Continue with Google'),

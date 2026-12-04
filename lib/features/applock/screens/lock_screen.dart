@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/motion/motion.dart';
+import '../../../core/widgets/app_backdrop.dart';
 import '../../../core/widgets/logo_mark.dart';
 import '../models/app_lock_logic.dart';
 import '../services/app_lock_service.dart';
@@ -246,14 +247,19 @@ class _LockScreenState extends State<LockScreen> {
         );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: body,
+    // The lock sits above the app's pages, so it draws the look's own
+    // background (soft blobs, ruled paper, ...) itself. Without it the screen
+    // was plain black.
+    return AppBackdrop(
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: body,
+              ),
             ),
           ),
         ),
