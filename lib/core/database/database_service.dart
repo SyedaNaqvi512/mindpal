@@ -1,15 +1,35 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
 import '../search_text.dart';
+import 'legacy_files.dart';
 
 class DatabaseService {
-  static const String _databaseName = 'mindpal.db';
+  // Before accounts had their own space there was one database for the whole
+  // phone. These names are only used to find it and give it to an account.
+  static const String _legacyDatabaseName = 'mindpal.db';
+  static const String _legacyKeyName = 'mindpal_database_key';
   static const int _databaseVersion = 6;
-  static const String _databaseKeyName = 'mindpal_database_key';
+
+  /// The account whose database is open (see UserScope). Each account has its
+  /// own file and its own key, so accounts never see each other's journal.
+  static String? _userId;
+
+  static String _requireUser() {
+    final id = _userId;
+    if (id == null) throw StateError('No account is signed in.');
+    return id;
+  }
+
+  static String _databaseNameFor(String id) => 'mindpal_$id.db';
+  static String _keyNameFor(String id) => 'mindpal_database_key_$id';
+
+  static String get _databaseName => _databaseNameFor(_requireUser());
+  static String get _databaseKeyName => _keyNameFor(_requireUser());
 
   // resetOnError: false. With the default (true), one failed read of secure
   // storage erases the saved database key for good, and the encrypted journal
@@ -293,7 +313,58 @@ class DatabaseService {
     );
   }
 
-  /// Account deletion: closes and deletes the local database and its key.
+  /// Closes the open database (used when the account changes). Waits for an
+  /// open that is still running, so nothing is left half open.
+  static Future<void> _closeCurrent() async {
+    final pending = _opening;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {}
+    }
+    final db = _database;
+    _database = null;
+    _opening = null;
+    if (db != null) {
+      try {
+        await db.close();
+      } catch (_) {}
+    }
+  }
+
+  /// Points the service at [userId]'s database (null: nobody signed in).
+  static Future<void> switchTo(String? userId) async {
+    await _closeCurrent();
+    _userId = userId;
+  }
+
+  /// True when the old, shared database from before accounts is still there.
+  static Future<bool> hasLegacy() async =>
+      File('${await getDatabasesPath()}/$_legacyDatabaseName').exists();
+
+  /// Gives the old shared database to [userId], once. The key is copied first,
+  /// so there is never a moment when the file exists without its key.
+  static Future<void> adoptLegacy(String userId) async {
+    final dir = await getDatabasesPath();
+    final target = '$dir/${_databaseNameFor(userId)}';
+    if (await File(target).exists()) return; // this account already has its own
+    final key = await _secureStorage.read(key: _legacyKeyName);
+    if (key != null && key.isNotEmpty) {
+      await _secureStorage.write(key: _keyNameFor(userId), value: key);
+      if (await _secureStorage.read(key: _keyNameFor(userId)) != key) {
+        throw StateError('The database key could not be saved.');
+      }
+    }
+    final moved = await moveLegacyDatabase(
+      Directory(dir),
+      _legacyDatabaseName,
+      _databaseNameFor(userId),
+    );
+    if (moved && key != null) await _secureStorage.delete(key: _legacyKeyName);
+  }
+
+  /// Account deletion: closes and deletes this account's local database and
+  /// key. Other accounts on the phone are not touched.
   static Future<void> deleteAllLocalData() async {
     final path = '${await getDatabasesPath()}/$_databaseName';
     final db = _database;
@@ -311,10 +382,13 @@ class DatabaseService {
   static Future<String> _getOrCreateDatabaseKey() async {
     // A failed read must never lead to a new key: that would orphan the
     // existing journal. Try a few times, then stop with the error.
+    // Asked first, outside the retry loop: with nobody signed in this fails
+    // at once instead of waiting.
+    final keyName = _databaseKeyName;
     String? existingKey;
     for (var attempt = 0;; attempt++) {
       try {
-        existingKey = await _secureStorage.read(key: _databaseKeyName);
+        existingKey = await _secureStorage.read(key: keyName);
         break;
       } catch (_) {
         if (attempt >= 3) rethrow;
@@ -331,10 +405,10 @@ class DatabaseService {
 
     final newKey = base64UrlEncode(keyBytes);
 
-    await _secureStorage.write(key: _databaseKeyName, value: newKey);
+    await _secureStorage.write(key: keyName, value: newKey);
 
     // Use the key only if it was really saved.
-    final saved = await _secureStorage.read(key: _databaseKeyName);
+    final saved = await _secureStorage.read(key: keyName);
     if (saved != newKey) {
       throw StateError('The database key could not be saved.');
     }

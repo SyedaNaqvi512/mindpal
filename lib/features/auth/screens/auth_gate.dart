@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_shell.dart';
+import '../../../core/user_scope.dart';
+import '../../../core/widgets/app_backdrop.dart';
 import '../../../core/widgets/logo_mark.dart';
 import '../../account/services/profile_store.dart';
 import '../../onboarding/screens/onboarding_screen.dart';
 import '../services/auth_service.dart';
+import 'choose_gender_screen.dart';
 import 'login_screen.dart';
 
 /// Decides what to show: onboarding (first launch), sign in, or the app.
@@ -18,6 +21,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool? _signedIn;
   bool? _seenOnboarding;
+  bool _askGender = false;
 
   @override
   void initState() {
@@ -26,7 +30,13 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _init() async {
-    final signedIn = await AuthService.instance.isSignedIn();
+    var signedIn = await AuthService.instance.isSignedIn();
+    if (signedIn && UserScope.currentId == null) {
+      // Signed in, but this phone does not know which account's data to open.
+      // Sign out cleanly so the person signs in again and it is opened properly.
+      await AuthService.instance.logout();
+      signedIn = false;
+    }
     final seen = await onboardingSeen();
     if (!mounted) return;
     setState(() {
@@ -38,7 +48,12 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_signedIn == null || _seenOnboarding == null) {
-      return const Scaffold(body: Center(child: LogoMark(size: 88)));
+      return const AppBackdrop(
+        child: Scaffold(body: Center(child: LogoMark(size: 88))),
+      );
+    }
+    if (_signedIn! && _askGender) {
+      return ChooseGenderScreen(onDone: () => setState(() => _askGender = false));
     }
     if (_signedIn!) {
       return AppShell(onSignedOut: () {
@@ -49,6 +64,11 @@ class _AuthGateState extends State<AuthGate> {
     if (!_seenOnboarding!) {
       return OnboardingScreen(onDone: () => setState(() => _seenOnboarding = true));
     }
-    return LoginScreen(onSignedIn: () => setState(() => _signedIn = true));
+    return LoginScreen(
+      onSignedIn: () => setState(() {
+        _signedIn = true;
+        _askGender = AuthService.instance.genderPromptPending;
+      }),
+    );
   }
 }

@@ -5,14 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/motion/motion.dart';
+import 'core/scope_handlers.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/user_scope.dart';
 import 'features/applock/screens/app_lock_gate.dart';
-import 'features/applock/services/app_lock_service.dart';
 import 'features/auth/screens/auth_gate.dart';
+import 'features/auth/services/auth_service.dart';
 import 'features/learn/learn_language.dart';
-import 'features/reminders/services/reminder_service.dart';
 import 'core/widgets/responsive_frame.dart';
 
 Future<void> main() async {
@@ -29,11 +30,11 @@ Future<void> main() async {
   Motion.load(prefs);
   loadLearnLanguage(prefs);
 
-  // Load the saved app-lock configuration before showing the app.
-  await AppLockService.instance.load();
-
-  // Initialize daily reminders without delaying app startup.
-  ReminderService.instance.init();
+  // Every account has its own journal, PIN and reminders. Open the space of the
+  // account that was signed in last time (this also loads its app lock, so a
+  // locked app starts locked).
+  registerScopeHandlers();
+  await UserScope.restore(fallbackId: await AuthService.instance.savedUserId());
 
   runApp(
     ProviderScope(

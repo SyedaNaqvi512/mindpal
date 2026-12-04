@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/user_scope.dart';
 import 'notification_content.dart';
 
 /// Two optional daily notifications, each at a time the user picks (FR-30):
@@ -42,7 +43,12 @@ class ReminderService extends ChangeNotifier {
   bool quoteEnabled = false;
   int quoteMinutes = defaultQuoteMinutes;
 
-  Future<void> init() async {
+  Future<void>? _initFuture;
+
+  /// Safe to call many times, also at the same moment: the setup runs once.
+  Future<void> init() => _initFuture ??= _init();
+
+  Future<void> _init() async {
     if (_ready) return;
     try {
       tzdata.initializeTimeZones();
@@ -56,16 +62,46 @@ class ReminderService extends ChangeNotifier {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
     );
-    final prefs = await SharedPreferences.getInstance();
-    enabled = prefs.getBool(_kOn) ?? false;
-    minutes = prefs.getInt(_kTime) ?? defaultMinutes;
-    quoteEnabled = prefs.getBool(_kQuoteOn) ?? false;
-    quoteMinutes = prefs.getInt(_kQuoteTime) ?? defaultQuoteMinutes;
+    await _loadSettings();
     _ready = true;
     // The old single repeating reminder is replaced by the planned ones.
     await _plugin.cancel(id: _legacyId);
     // Plan the next days again on every start (this also follows a change of
     // the phone's time zone).
+    await _plan();
+    notifyListeners();
+  }
+
+  /// Reads the current account's settings. Reminders are per account: with
+  /// nobody signed in nothing is scheduled.
+  Future<void> _loadSettings() async {
+    if (UserScope.currentId == null) {
+      enabled = false;
+      minutes = defaultMinutes;
+      quoteEnabled = false;
+      quoteMinutes = defaultQuoteMinutes;
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    enabled = prefs.getBool(UserScope.key(_kOn)) ?? false;
+    minutes = prefs.getInt(UserScope.key(_kTime)) ?? defaultMinutes;
+    quoteEnabled = prefs.getBool(UserScope.key(_kQuoteOn)) ?? false;
+    quoteMinutes = prefs.getInt(UserScope.key(_kQuoteTime)) ?? defaultQuoteMinutes;
+  }
+
+  /// A different account signed in: load its settings and plan its reminders.
+  Future<void> reload() async {
+    await init();
+    await _loadSettings();
+    await _plan();
+    notifyListeners();
+  }
+
+  /// Nobody is signed in: cancel everything. The saved settings are kept.
+  Future<void> suspend() async {
+    await init();
+    enabled = false;
+    quoteEnabled = false;
     await _plan();
     notifyListeners();
   }
@@ -141,11 +177,13 @@ class ReminderService extends ChangeNotifier {
   }
 
   Future<void> _save(String key, Object value) async {
+    if (UserScope.currentId == null) return;
     final prefs = await SharedPreferences.getInstance();
+    final k = UserScope.key(key);
     if (value is bool) {
-      await prefs.setBool(key, value);
+      await prefs.setBool(k, value);
     } else if (value is int) {
-      await prefs.setInt(key, value);
+      await prefs.setInt(k, value);
     }
   }
 
@@ -200,10 +238,10 @@ class ReminderService extends ChangeNotifier {
     quoteEnabled = false;
     quoteMinutes = defaultQuoteMinutes;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kOn);
-    await prefs.remove(_kTime);
-    await prefs.remove(_kQuoteOn);
-    await prefs.remove(_kQuoteTime);
+    await prefs.remove(UserScope.key(_kOn));
+    await prefs.remove(UserScope.key(_kTime));
+    await prefs.remove(UserScope.key(_kQuoteOn));
+    await prefs.remove(UserScope.key(_kQuoteTime));
     notifyListeners();
   }
 }

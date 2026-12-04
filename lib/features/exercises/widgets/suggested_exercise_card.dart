@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/user_scope.dart';
 import '../models/exercise_catalog.dart';
 import '../screens/exercise_runner_screen.dart';
 
@@ -21,7 +22,8 @@ class SuggestedExerciseCard extends StatefulWidget {
 class _SuggestedExerciseCardState extends State<SuggestedExerciseCard> {
   bool _dismissed = false;
 
-  String get _key => 'suggestion_dismissed_${widget.entryId}';
+  // Entry numbers belong to one account's journal, so this is per account.
+  String get _key => UserScope.key('suggestion_dismissed_${widget.entryId}');
 
   @override
   void initState() {

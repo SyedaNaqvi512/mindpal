@@ -23,7 +23,8 @@ public record ResetPasswordRequest(
 
 public record UpdateProfileRequest(
     string? DisplayName,
-    short? AvatarId);
+    short? AvatarId,
+    string? Gender = null);
     public record ChangePasswordRequest(
     string? CurrentPassword,
     string? NewPassword);

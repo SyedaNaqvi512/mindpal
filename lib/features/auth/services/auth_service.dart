@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/errors/app_messages.dart';
 import '../../account/models/user_profile.dart';
+import '../../../core/user_scope.dart';
 import 'google_sign_in_service.dart';
 
 class AuthException implements Exception {
@@ -153,9 +155,42 @@ class AuthService {
     final data = decodeJson(r.body);
     if (r.statusCode == 200) {
       await _saveSession(data);
+      await _checkGenderPrompt(data);
       return true;
     }
     throw _error(data, r.statusCode);
+  }
+
+  // ---- gender question after Google sign-in ------------------------------
+  // Google does not tell us the gender, so a Google account starts as
+  // "prefer not to say". The person is asked once (and can skip). The answer
+  // is remembered per account on the phone.
+
+  static const _kGenderAsked = 'gender_asked';
+
+  /// True when the app should ask for the gender right after this sign-in.
+  bool genderPromptPending = false;
+
+  Future<void> _checkGenderPrompt(Map<String, dynamic> data) async {
+    genderPromptPending = false;
+    try {
+      final user = data['user'];
+      final gender = user is Map ? user['gender'] as String? : null;
+      if (gender != 'unspecified') return;
+      final prefs = await SharedPreferences.getInstance();
+      genderPromptPending = !(prefs.getBool(UserScope.key(_kGenderAsked)) ?? false);
+    } catch (_) {
+      genderPromptPending = false;
+    }
+  }
+
+  /// The question was answered or skipped: do not ask again for this account.
+  Future<void> markGenderAsked() async {
+    genderPromptPending = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(UserScope.key(_kGenderAsked), true);
+    } catch (_) {}
   }
 
   /// A fresh Google token to confirm a sensitive step (deleting the account)
@@ -213,10 +248,12 @@ class AuthService {
   Future<UserProfile> updateProfile({
     String? displayName,
     int? avatarId,
+    String? gender,
   }) async {
     final r = await authorizedRequest('PATCH', '/me', {
       'displayName': ?displayName?.trim(),
       'avatarId': ?avatarId,
+      'gender': ?gender,
     });
 
     if (r.statusCode != 200) throw _error(decodeJson(r.body), r.statusCode);
@@ -270,6 +307,24 @@ class AuthService {
     await _storage.write(key: _kAccess, value: access);
     await _storage.write(key: _kRefresh, value: refresh);
     _access = access;
+
+    // Open this account's own space on the phone (its journal, PIN and
+    // reminders). Nothing happens if it is already open.
+    final user = d['user'];
+    final id = (user is Map ? user['id'] as String? : null) ?? jwtSubject(access);
+    if (id == null) throw AuthException(AppMessages.generic);
+    await UserScope.enter(id);
+  }
+
+  /// The account named by the saved login, for phones that were signed in
+  /// before accounts had their own space. Null when signed out.
+  Future<String?> savedUserId() async {
+    try {
+      final t = await _storage.read(key: _kAccess) ?? await _storage.read(key: _kRefresh);
+      return t == null ? null : jwtSubject(t);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Request with the access token. On 401 it refreshes the tokens once and retries.
@@ -369,8 +424,25 @@ class AuthService {
   }
 
   Future<void> _clear() async {
+    // Close this account's space (nothing is deleted; signing in again opens it).
+    await UserScope.leave();
     _access = null;
     await _storage.delete(key: _kAccess);
     await _storage.delete(key: _kRefresh);
+  }
+}
+
+/// The "sub" (account id) inside a JWT, or null when it cannot be read. The
+/// token is not checked here: the server does that. This only names the account
+/// whose local data to open.
+String? jwtSubject(String token) {
+  try {
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+    final sub = (jsonDecode(payload) as Map)['sub'];
+    return sub is String && UserScope.isValidId(sub) ? sub : null;
+  } catch (_) {
+    return null;
   }
 }

@@ -24,6 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   UserProfile? _profile;
   final _name = TextEditingController();
   int? _avatar;
+  String? _gender;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -52,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _profile = p;
         _name.text = p.displayName;
         _avatar = p.avatarId;
+        _gender = p.gender;
       });
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -62,7 +64,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool get _dirty =>
       _profile != null &&
-      (_name.text.trim() != _profile!.displayName || _avatar != _profile!.avatarId);
+      (_name.text.trim() != _profile!.displayName ||
+          _avatar != _profile!.avatarId ||
+          _gender != _profile!.gender);
 
   Future<void> _save() async {
     final name = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -71,6 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _error = nameError);
       return;
     }
+    final p0 = _profile!;
     setState(() {
       _saving = true;
       _error = null;
@@ -79,6 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final p = await AuthService.instance.updateProfile(
         displayName: name,
         avatarId: _avatar,
+        gender: _gender != p0.gender ? _gender : null,
       );
       ProfileStore.instance.set(p);
       if (!mounted) return;
@@ -86,6 +92,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _profile = p;
         _name.text = p.displayName;
         _avatar = p.avatarId;
+        _gender = p.gender;
       });
       Toast.of(context, 'Profile saved.', kind: ToastKind.success);
     } on AuthException catch (e) {
@@ -161,6 +168,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    Text('Gender', style: text.titleMedium),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final g in Gender.all)
+                          ChoiceChip(
+                            label: Text(Gender.label(g)),
+                            selected: _gender == g,
+                            onSelected: _saving
+                                ? null
+                                : (_) => setState(() {
+                                      _gender = g;
+                                      final ids = Avatars.idsFor(g);
+                                      if (_avatar == null || !ids.contains(_avatar)) {
+                                        _avatar = Avatars.defaultFor(g);
+                                      }
+                                    }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your gender decides which pictures you can choose.',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 16),
                     Text('Choose a picture', style: text.titleMedium),
                     const SizedBox(height: 4),
                     Text(
@@ -172,7 +207,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       spacing: 12,
                       runSpacing: 12,
                       children: [
-                        for (final id in Avatars.idsFor(p.gender))
+                        for (final id in Avatars.idsFor(_gender ?? p.gender))
                           Semantics(
                             button: true,
                             selected: _avatar == id,

@@ -1044,7 +1044,7 @@ public static class AuthEndpoints
         if (user is null)
             return Problem(401, "invalid_token", "Token is invalid");
 
-        if (req.DisplayName is null && req.AvatarId is null)
+        if (req.DisplayName is null && req.AvatarId is null && req.Gender is null)
         {
             return Problem(
                 400,
@@ -1068,16 +1068,26 @@ public static class AuthEndpoints
             }
         }
 
+        // The gender can be corrected later (a wrong tap at sign-up). The
+        // avatar rules below use the new value.
+        var newGender = user.Gender;
+        if (req.Gender is not null)
+        {
+            newGender = req.Gender.Trim().ToLowerInvariant();
+
+            if (!ProfileRules.IsValidGender(newGender))
+            {
+                errors["gender"] = [
+                    "Gender must be female, male, or unspecified."
+                ];
+            }
+        }
+
         if (req.AvatarId.HasValue)
         {
             var avatarId = req.AvatarId.Value;
 
-            var allowed = user.Gender switch
-            {
-                "female" => avatarId >= 1 && avatarId <= 5,
-                "male" => avatarId >= 6 && avatarId <= 10,
-                _ => avatarId >= 1 && avatarId <= 10
-            };
+            var allowed = ProfileRules.AvatarAllowed(newGender, avatarId);
 
             if (!allowed)
             {
@@ -1103,6 +1113,15 @@ public static class AuthEndpoints
 
         if (newName is not null)
             user.DisplayName = newName;
+
+        if (newGender != user.Gender)
+        {
+            user.Gender = newGender;
+            // Keep the picture when the new gender may still use it,
+            // otherwise give the default picture for that gender.
+            if (!newAvatarId.HasValue)
+                newAvatarId = ProfileRules.AvatarAfterGenderChange(newGender, user.AvatarId);
+        }
 
         if (newAvatarId.HasValue)
             user.AvatarId = newAvatarId.Value;
