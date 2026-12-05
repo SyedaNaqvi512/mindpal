@@ -49,6 +49,7 @@ class InsightsView extends StatefulWidget {
 
 class _InsightsViewState extends State<InsightsView> {
   int _days = 7; // 7, 30, 90, or 0 = all time
+  int _tab = 0; // 0 Overview, 1 Rhythm, 2 Mind, 3 Calendar
   late DateTime _month;
 
   @override
@@ -276,6 +277,13 @@ class _InsightsViewState extends State<InsightsView> {
           ),
         ),
         const SizedBox(height: 12),
+        _TabChips(
+          labels: const ['Overview', 'Rhythm', 'Mind', 'Calendar'],
+          selected: _tab,
+          onSelected: (i) => setState(() => _tab = i),
+        ),
+        const SizedBox(height: 12),
+        if (_tab == 0) ...[
         if (notes.isNotEmpty)
           card(
             'What stands out',
@@ -331,6 +339,8 @@ class _InsightsViewState extends State<InsightsView> {
                   ].join(', ')}.',
                 ),
         ),
+        ],
+        if (_tab == 1) ...[
         card(
           'Mood by day of the week',
           subtitle: 'Average mood in $period',
@@ -365,6 +375,16 @@ class _InsightsViewState extends State<InsightsView> {
                 ),
         ),
         card(
+          'Writing each week',
+          subtitle: 'Entries in the last 8 weeks',
+          BarChartView(
+            bars: weeklyBars,
+            summary: 'Entries per week for the last 8 weeks: ${weekly.join(', ')}.',
+          ),
+        ),
+        ],
+        if (_tab == 2) ...[
+        card(
           'Feelings you chose',
           subtitle: 'From the feeling tags in $period',
           tagSlices.isEmpty
@@ -375,28 +395,6 @@ class _InsightsViewState extends State<InsightsView> {
                   centerLabel: tagTotal == 1 ? 'feeling' : 'feelings',
                   summary: 'Feelings in $period: ${[
                     for (final s in tagSlices) '${s.label} ${s.value}',
-                  ].join(', ')}.',
-                ),
-        ),
-        card(
-          'Writing each week',
-          subtitle: 'Entries in the last 8 weeks',
-          BarChartView(
-            bars: weeklyBars,
-            summary: 'Entries per week for the last 8 weeks: ${weekly.join(', ')}.',
-          ),
-        ),
-        card(
-          'Exercises you finished',
-          subtitle: 'In $period',
-          exSlices.isEmpty
-              ? Text('Finish an exercise and it appears here.', style: muted)
-              : DonutChart(
-                  slices: exSlices,
-                  centerValue: '${done.length}',
-                  centerLabel: done.length == 1 ? 'exercise' : 'exercises',
-                  summary: 'Exercises finished in $period: ${[
-                    for (final s in exSlices) '${s.label} ${s.value}',
                   ].join(', ')}.',
                 ),
         ),
@@ -438,6 +436,31 @@ class _InsightsViewState extends State<InsightsView> {
             ],
           ),
         ),
+        card(
+          'Exercises you finished',
+          subtitle: 'In $period',
+          exSlices.isEmpty
+              ? Text('Finish an exercise and it appears here.', style: muted)
+              : DonutChart(
+                  slices: exSlices,
+                  centerValue: '${done.length}',
+                  centerLabel: done.length == 1 ? 'exercise' : 'exercises',
+                  summary: 'Exercises finished in $period: ${[
+                    for (final s in exSlices) '${s.label} ${s.value}',
+                  ].join(', ')}.',
+                ),
+        ),
+        ],
+        if (_tab == 3) ...[
+        card(
+          'Mood calendar',
+          MoodCalendar(
+            month: _month,
+            byDay: byDay,
+            onMonthChanged: (m) => setState(() => _month = m),
+            onDayTap: widget.onDayTap,
+          ),
+        ),
         if (widget.onExport != null)
           card(
             'Share a summary',
@@ -460,15 +483,41 @@ class _InsightsViewState extends State<InsightsView> {
               ],
             ),
           ),
-        card(
-          'Mood calendar',
-          MoodCalendar(
-            month: _month,
-            byDay: byDay,
-            onMonthChanged: (m) => setState(() => _month = m),
-            onDayTap: widget.onDayTap,
+        ],
+      ],
+    );
+  }
+}
+
+/// A row of choices that swaps the page between its parts (not a swipe, so
+/// charts that can be dragged are never fought over by the page).
+class _TabChips extends StatelessWidget {
+  const _TabChips({required this.labels, required this.selected, required this.onSelected});
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: ChoiceChip(
+              label: SizedBox(
+                width: double.infinity,
+                child: Text(labels[i], textAlign: TextAlign.center, maxLines: 1),
+              ),
+              showCheckmark: false,
+              selected: selected == i,
+              onSelected: (_) => onSelected(i),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              labelPadding: EdgeInsets.zero,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

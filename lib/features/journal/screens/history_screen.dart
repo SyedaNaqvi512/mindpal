@@ -84,6 +84,78 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _load();
   }
 
+  /// Date and mood live in one sheet so the page keeps just a search box.
+  Future<void> _openFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Filter entries', style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                Text('Date', style: Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                ActionChip(
+                  avatar: const Icon(Symbols.date_range_rounded, size: 18),
+                  label: Text(_range == null
+                      ? 'Any date'
+                      : '${formatShortDate(_range!.start)} - ${formatShortDate(_range!.end)}'),
+                  onPressed: () async {
+                    await _pickRange();
+                    setSheet(() {});
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text('Mood', style: Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final m in Mood.all)
+                      FilterChip(
+                        label: Text('${m.emoji} ${m.label}'),
+                        selected: _mood == m.value,
+                        onSelected: (on) {
+                          setState(() => _mood = on ? m.value : null);
+                          setSheet(() {});
+                          _load();
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: _filtering
+                          ? () {
+                              _clear();
+                              setSheet(() {});
+                            }
+                          : null,
+                      child: const Text('Clear all'),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _clear() {
     _search.clear();
     setState(() {
@@ -184,6 +256,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final t = DateTime.tryParse('${row['created_at']}');
       final day = t == null ? null : dateOnly(t);
       if (day != null && day != lastDay) {
+        // A month heading when the month changes (and at the very top).
+        if (lastDay == null || lastDay.month != day.month || lastDay.year != day.year) {
+          items.add(_MonthHeading(day));
+        }
         items.add(day);
         lastDay = day;
       }
@@ -234,8 +310,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+            child: Row(children: [
+              Expanded(child: TextField(
               controller: _search,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
@@ -258,37 +335,50 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         },
                       ),
               ),
-            ),
-          ),
-          SizedBox(
-            height: 56,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              children: [
-                ActionChip(
-                  avatar: const Icon(Symbols.date_range_rounded, size: 18),
-                  label: Text(_range == null
-                      ? 'Any date'
-                      : '${formatShortDate(_range!.start)} - ${formatShortDate(_range!.end)}'),
-                  onPressed: _pickRange,
+            )),
+              IconButton(
+                tooltip: 'Filter by date or mood',
+                icon: Badge(
+                  isLabelVisible: _mood != null || _range != null,
+                  smallSize: 8,
+                  child: const Icon(Symbols.tune_rounded),
                 ),
-                const SizedBox(width: 8),
-                for (final m in Mood.all) ...[
-                  FilterChip(
-                    label: Text('${m.emoji} ${m.label}'),
-                    selected: _mood == m.value,
-                    onSelected: (on) {
-                      setState(() => _mood = on ? m.value : null);
-                      _load();
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                if (_filtering) TextButton(onPressed: _clear, child: const Text('Clear')),
-              ],
-            ),
+                onPressed: _openFilters,
+              ),
+            ]),
           ),
+          if (_mood != null || _range != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (_range != null)
+                      InputChip(
+                        avatar: const Icon(Symbols.date_range_rounded, size: 18),
+                        label: Text(
+                            '${formatShortDate(_range!.start)} - ${formatShortDate(_range!.end)}'),
+                        onDeleted: () {
+                          setState(() => _range = null);
+                          _load();
+                        },
+                      ),
+                    if (_mood != null)
+                      InputChip(
+                        label: Text('${Mood.byValue(_mood).emoji} ${Mood.byValue(_mood).label}'),
+                        onDeleted: () {
+                          setState(() => _mood = null);
+                          _load();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 4),
           if (_filtering && _loaded && _rows.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -324,6 +414,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         itemCount: items.length,
                         itemBuilder: (_, i) {
                           final item = items[i];
+                          if (item is _MonthHeading) {
+                            return Padding(
+                              padding: EdgeInsets.fromLTRB(4, i == 0 ? 4 : 20, 4, 2),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  '${_monthNames[item.month.month - 1]} ${item.month.year}',
+                                  style: text.titleMedium,
+                                ),
+                              ),
+                            );
+                          }
                           if (item is DateTime) {
                             return Padding(
                               padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
@@ -393,3 +495,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 }
+
+class _MonthHeading {
+  const _MonthHeading(this.month);
+  final DateTime month;
+}
+
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December',
+];

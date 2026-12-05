@@ -166,17 +166,34 @@ void main() {
           ),
         ));
         await tester.pumpAndSettle();
+        Future<void> openPart(String name) async {
+          await tester.tap(find.text(name));
+          await tester.pumpAndSettle();
+        }
+
+        // Overview (the first part)
         expect(find.text('Mood over time'), findsOneWidget);
         expect(find.text('How your moods were spread'), findsOneWidget);
+        expect(find.byType(DonutChart), findsNWidgets(1));
+        expect(find.text('Mood calendar'), findsNothing);
+
+        await openPart('Rhythm');
         expect(find.text('Mood by day of the week'), findsOneWidget);
         expect(find.text('When you write'), findsOneWidget);
-        expect(find.text('Feelings you chose'), findsOneWidget);
         expect(find.text('Writing each week'), findsOneWidget);
+        expect(find.text('Mood over time'), findsNothing);
+
+        await openPart('Mind');
+        expect(find.text('Feelings you chose'), findsOneWidget);
         expect(find.text('Exercises you finished'), findsOneWidget);
         expect(find.text('Most common thinking patterns'), findsOneWidget);
+        expect(find.byType(DonutChart), findsNWidgets(3));
+
+        await openPart('Calendar');
         expect(find.text('Mood calendar'), findsOneWidget);
-        expect(find.byType(DonutChart), findsNWidgets(4));
         expect(tester.takeException(), isNull);
+
+        await openPart('Overview');
 
         for (final label in ['30 days', '90 days', 'All', '7 days']) {
           await tester.tap(find.text(label));
@@ -207,10 +224,12 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      expect(find.text('What stands out'), findsNothing); // one entry is not enough
+      await tester.tap(find.text('Mind'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Pick feelings'), findsOneWidget);
       expect(find.textContaining('Finish an exercise'), findsOneWidget);
       expect(find.textContaining('No patterns in this period'), findsOneWidget);
-      expect(find.text('What stands out'), findsNothing); // one entry is not enough
       expect(tester.takeException(), isNull);
     });
 
@@ -232,9 +251,13 @@ void main() {
           );
       await tester.pumpWidget(page(wired: false));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
       expect(find.text('Share a summary'), findsNothing);
 
       await tester.pumpWidget(page(wired: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Calendar'));
       await tester.pumpAndSettle();
       expect(find.text('Share a summary'), findsOneWidget);
       await tester.tap(find.text('30 days'));
