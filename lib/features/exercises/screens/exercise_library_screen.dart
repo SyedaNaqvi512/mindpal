@@ -5,6 +5,8 @@ import '../../../core/widgets/fade_slide_in.dart';
 import '../../../core/widgets/motion_kit.dart';
 import '../../../core/widgets/section_header.dart';
 import '../models/exercise_catalog.dart';
+import '../models/exercise_groups.dart';
+import 'exercise_group_screen.dart';
 import '../models/exercise_session.dart';
 import '../services/exercise_repository.dart';
 import 'exercise_progress_screen.dart';
@@ -71,41 +73,48 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final core = kExercises.where((e) => e.priority != 'C').toList();
-    final more = kExercises.where((e) => e.priority == 'C').toList();
+    final text = Theme.of(context).textTheme;
 
-    Widget card(ExerciseInfo e) => Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    shape: BoxShape.circle,
+    Widget groupCard(ExerciseGroup g) => Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ExerciseGroupScreen(group: g)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(g.icon, color: scheme.primary, size: 26),
                   ),
-                  child: Icon(e.icon, color: scheme.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(e.blurb, style: TextStyle(color: scheme.onSurfaceVariant)),
-                      const SizedBox(height: 6),
-                      Text(e.timeLabel,
-                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                    ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(g.title, style: text.titleMedium),
+                        const SizedBox(height: 2),
+                        Text(g.blurb,
+                            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                        const SizedBox(height: 6),
+                        Text('${g.exercises.length} exercises',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary)),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(onPressed: () => _open(e), child: const Text('Start')),
-              ],
+                  Icon(Symbols.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                ],
+              ),
             ),
           ),
         );
@@ -127,57 +136,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           Text(
-            'Short activities you can drag, slide and tap. They are guided '
-            'self-reflection, not therapy or treatment.',
+            'Short guided activities. They are self-reflection, not therapy or treatment.',
             style: TextStyle(color: scheme.onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 12),
-          Card(
-            color: scheme.primaryContainer,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _open(quickExercise()),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Icon(Symbols.shuffle_rounded, color: scheme.primary),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('Try something quick',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                    Icon(Symbols.chevron_right_rounded, color: scheme.primary),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LearnScreen()),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Icon(Symbols.menu_book_rounded, color: scheme.primary),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('Learn about mindfulness',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                    Icon(Symbols.chevron_right_rounded, color: scheme.primary),
-                  ],
-                ),
-              ),
-            ),
-          ),
           if (_unfinished.isNotEmpty) ...[
-            const SizedBox(height: 8),
             const SectionHeader('Continue where you left off'),
             for (final s in _unfinished)
               if (exerciseById(s.exerciseId) != null)
@@ -202,15 +165,55 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     ),
                   ),
                 ),
+            const SizedBox(height: 8),
           ],
-          const SizedBox(height: 8),
-          const SectionHeader('Core exercises'),
-          for (var i = 0; i < core.length; i++)
-            FadeSlideIn(press: true, delay: staggerDelay(i), child: card(core[i])),
-          const SizedBox(height: 8),
-          const SectionHeader('More activities'),
-          for (var i = 0; i < more.length; i++)
-            FadeSlideIn(press: true, delay: staggerDelay(i), child: card(more[i])),
+          Card(
+            color: scheme.primaryContainer,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _open(quickExercise()),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Icon(Symbols.shuffle_rounded, color: scheme.primary),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('Try something quick',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Icon(Symbols.chevron_right_rounded, color: scheme.primary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SectionHeader('Choose what you need'),
+          for (var i = 0; i < kExerciseGroups.length; i++)
+            FadeSlideIn(press: true, delay: staggerDelay(i), child: groupCard(kExerciseGroups[i])),
+          const SizedBox(height: 4),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LearnScreen()),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Icon(Symbols.menu_book_rounded, color: scheme.primary),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('Learn about mindfulness',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Icon(Symbols.chevron_right_rounded, color: scheme.primary),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

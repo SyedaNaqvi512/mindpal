@@ -85,6 +85,10 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   bool get _editing => widget.editId != null;
 
+  /// A saved reflection is on screen: the bottom bar then only offers Done.
+  bool get _reflectionShown =>
+      _showPanel && _savedId != null && !_loading && !_editing;
+
   ReflectionEngine get _engine =>
       _mode == ReflectionMode.cloud ? _cloudEngine : _deviceEngine;
 
@@ -858,14 +862,6 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                                 padding: const EdgeInsets.only(top: 12),
                                 child: InlineMessage(_notice!, isError: false),
                               ),
-                            if (_savedId != null && !_loading && !_editing)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: () => Navigator.of(context).pop(),
-                                  child: const Text('Done'),
-                                ),
-                              ),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -885,28 +881,33 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                     top: false,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: busy ? null : _saveOnly,
-                              child: Text(_editing ? 'Save changes' : 'Save'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 2,
-                            child: FilledButton.icon(
-                              onPressed: busy ? null : _reflect,
-                              icon: const Icon(
-                                Symbols.auto_awesome_rounded,
-                                size: 20,
+                      child: _reflectionShown
+                          ? SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: busy ? null : () => Navigator.of(context).pop(),
+                                child: const Text('Done'),
                               ),
-                              label: const Text('Save & reflect'),
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: busy ? null : _saveOnly,
+                                    child: Text(_editing ? 'Save changes' : 'Save'),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: FilledButton.icon(
+                                    onPressed: busy ? null : _reflect,
+                                    icon: const Icon(Symbols.auto_awesome_rounded, size: 20),
+                                    label: const Text('Save & reflect'),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ),

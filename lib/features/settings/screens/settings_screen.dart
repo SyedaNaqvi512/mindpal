@@ -156,6 +156,212 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final current = ref.watch(themeControllerProvider);
+    final themeName = current == ThemeChoice.system
+        ? 'System'
+        : AppPalette.all.firstWhere((p) => p.id == current.name,
+            orElse: () => AppPalette.lavenderDream).name;
+
+    void open(Widget page) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, AppTokens.space24),
+        children: [
+          const FadeSlideIn(child: _ProfileHeader()),
+          const _SectionLabel('Preferences'),
+          _MenuGroup(children: [
+            _MenuRow(
+              icon: Symbols.palette_rounded,
+              title: 'Appearance',
+              subtitle: '$themeName theme, motion',
+              onTap: () => open(const _AppearancePage()),
+            ),
+            _MenuRow(
+              icon: Symbols.notifications_rounded,
+              title: 'Notifications',
+              subtitle: 'Daily reminder and daily thought',
+              onTap: () => open(const _NotificationsPage()),
+            ),
+          ]),
+          const _SectionLabel('Privacy and security'),
+          _MenuGroup(children: [
+            _MenuRow(
+              icon: Symbols.lock_rounded,
+              title: 'App lock and AI consent',
+              subtitle: 'PIN, fingerprint, and AI permission',
+              onTap: () => open(const _PrivacyPage()),
+            ),
+            _MenuRow(
+              icon: Symbols.privacy_tip_rounded,
+              title: 'Privacy summary',
+              subtitle: 'What stays on your phone',
+              onTap: () => _privacy(context),
+            ),
+          ]),
+          const _SectionLabel('Explore'),
+          _MenuGroup(children: [
+            _MenuRow(
+              icon: Symbols.menu_book_rounded,
+              title: 'Learn',
+              subtitle: 'Short reads on mindfulness, offline',
+              onTap: () => open(const LearnScreen()),
+            ),
+            _MenuRow(
+              icon: Symbols.pattern_rounded,
+              title: 'Thinking patterns',
+              subtitle: 'Patterns that show up in your reflections',
+              onTap: () => open(const PatternTrackerScreen()),
+            ),
+            _MenuRow(
+              icon: Symbols.self_improvement_rounded,
+              title: 'Exercise answers',
+              subtitle: 'What you wrote in exercises',
+              onTap: () => open(const ExerciseProgressScreen()),
+            ),
+          ]),
+          const _SectionLabel('Help'),
+          _MenuGroup(children: [
+            _MenuRow(
+              icon: Symbols.help_rounded,
+              title: 'Help and support',
+              onTap: () => _help(context),
+            ),
+            _MenuRow(
+              icon: Symbols.info_rounded,
+              title: 'About MindPal',
+              onTap: () => _about(context),
+            ),
+          ]),
+          const _SectionLabel('Account'),
+          _MenuGroup(children: [
+            _MenuRow(
+              icon: Symbols.password_rounded,
+              title: 'Change password',
+              onTap: () => open(const ChangePasswordScreen()),
+            ),
+            _MenuRow(
+              icon: Symbols.logout_rounded,
+              title: 'Sign out',
+              onTap: _signOut,
+            ),
+          ]),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: Icon(Symbols.delete_forever_rounded, color: scheme.error),
+              title: Text('Delete account', style: TextStyle(color: scheme.error)),
+              subtitle: const Text('Remove your account and all your data'),
+              onTap: () => open(DeleteAccountScreen(onSignedOut: onSignedOut)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A card holding several rows with thin dividers between them.
+class _MenuGroup extends StatelessWidget {
+  const _MenuGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 64,
+                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.25),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of a menu group: icon in a soft circle, a title, an optional
+/// one-line hint and a chevron.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.title, required this.onTap, this.subtitle});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+              child: Icon(icon, size: 20, color: scheme.primary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Icon(Symbols.chevron_right_rounded, color: scheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A page opened from the Settings menu: a title and a list of content.
+class _SubPage extends StatelessWidget {
+  const _SubPage({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, AppTokens.space24),
+        children: children,
+      ),
+    );
+  }
+}
+
+class _AppearancePage extends ConsumerWidget {
+  const _AppearancePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final current = ref.watch(themeControllerProvider);
     final controller = ref.read(themeControllerProvider.notifier);
 
     final options = <_ThemeOption>[
@@ -172,119 +378,59 @@ class SettingsScreen extends ConsumerWidget {
       ),
     ];
 
-    Widget tile(int i) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _ThemeTile(
-            option: options[i],
-            selected: current == options[i].choice,
-            onTap: () => controller.select(options[i].choice),
-          ),
-        );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, AppTokens.space24),
-        children: [
-          const FadeSlideIn(child: _ProfileHeader()),
-          const _SectionLabel('Appearance'),
-          for (var i = 0; i < options.length; i++) tile(i),
-          ValueListenableBuilder<bool>(
-            valueListenable: reduceMotionSetting,
-            builder: (context, reduced, _) => Card(
-              child: SwitchListTile(
-                secondary: const Icon(Symbols.slow_motion_video_rounded),
-                title: const Text('Reduce motion'),
-                subtitle: Text('Fewer animations. Also follows your phone setting.',
-                    style: TextStyle(color: scheme.onSurfaceVariant)),
-                value: reduced,
-                onChanged: (v) => Motion.setReduced(v),
-              ),
+    return _SubPage(
+      title: 'Appearance',
+      children: [
+        const _SectionLabel('Theme'),
+        for (final o in options)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _ThemeTile(
+              option: o,
+              selected: current == o.choice,
+              onTap: () => controller.select(o.choice),
             ),
           ),
-          const _SectionLabel('Learn'),
-          _NavTile(
-            icon: Symbols.menu_book_rounded,
-            title: 'Learn',
-            subtitle: 'Short reads on mindfulness, in English or Urdu, offline',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LearnScreen()),
+        const _SectionLabel('Motion'),
+        ValueListenableBuilder<bool>(
+          valueListenable: reduceMotionSetting,
+          builder: (context, reduced, _) => Card(
+            child: SwitchListTile(
+              secondary: const Icon(Symbols.slow_motion_video_rounded),
+              title: const Text('Reduce motion'),
+              subtitle: Text('Fewer animations. Also follows your phone setting.',
+                  style: TextStyle(color: scheme.onSurfaceVariant)),
+              value: reduced,
+              onChanged: (v) => Motion.setReduced(v),
             ),
           ),
-          const SizedBox(height: 8),
-          _NavTile(
-            icon: Symbols.pattern_rounded,
-            title: 'Thinking patterns',
-            subtitle: 'See which patterns show up in your reflections',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PatternTrackerScreen()),
-            ),
-          ),
-          const _SectionLabel('AI and privacy'),
-          const _AiConsentTile(),
-          const SizedBox(height: 8),
-          _NavTile(
-            icon: Symbols.privacy_tip_rounded,
-            title: 'Privacy summary',
-            onTap: () => _privacy(context),
-          ),
-          const SizedBox(height: 8),
-          _NavTile(
-            icon: Symbols.self_improvement_rounded,
-            title: 'Exercise answers',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ExerciseProgressScreen()),
-            ),
-          ),
-          const _SectionLabel('Notifications'),
-          const ReminderSettingsTile(),
-          const _SectionLabel('Security'),
-          const AppLockSettingsTile(),
-          const _SectionLabel('Help and about'),
-          _NavTile(
-            icon: Symbols.help_rounded,
-            title: 'Help & support',
-            onTap: () => _help(context),
-          ),
-          const SizedBox(height: 8),
-          _NavTile(
-            icon: Symbols.info_rounded,
-            title: 'About MindPal',
-            onTap: () => _about(context),
-          ),
-          const _SectionLabel('Account'),
-          _NavTile(
-            icon: Symbols.password_rounded,
-            title: 'Change password',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Symbols.logout_rounded),
-              title: const Text('Sign out'),
-              onTap: _signOut,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: Icon(Symbols.delete_forever_rounded, color: scheme.error),
-              title: Text('Delete account', style: TextStyle(color: scheme.error)),
-              subtitle: const Text('Remove your account and all your data'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => DeleteAccountScreen(onSignedOut: onSignedOut),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+class _NotificationsPage extends StatelessWidget {
+  const _NotificationsPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _SubPage(title: 'Notifications', children: [ReminderSettingsTile()]);
+}
+
+class _PrivacyPage extends StatelessWidget {
+  const _PrivacyPage();
+
+  @override
+  Widget build(BuildContext context) => const _SubPage(
+        title: 'App lock and AI consent',
+        children: [
+          _SectionLabel('App lock'),
+          AppLockSettingsTile(),
+          _SectionLabel('AI reflections'),
+          _AiConsentTile(),
+        ],
+      );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -305,33 +451,6 @@ class _SectionLabel extends StatelessWidget {
               .titleSmall
               ?.copyWith(color: Theme.of(context).colorScheme.primary),
         ),
-      ),
-    );
-  }
-}
-
-class _NavTile extends StatelessWidget {
-  const _NavTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle!),
-        trailing: const Icon(Symbols.chevron_right_rounded),
-        onTap: onTap,
       ),
     );
   }

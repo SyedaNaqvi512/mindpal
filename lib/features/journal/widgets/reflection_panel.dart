@@ -283,79 +283,190 @@ class _ReflectionPanelState extends State<ReflectionPanel> {
       );
     }
 
+    // Each part has its own look, so the reflection reads like one short note
+    // written for the person, not a stack of identical boxes.
+    Widget reveal(int index, Widget child) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FadeSlideIn(delay: Duration(milliseconds: 90 * index), child: child),
+        );
+
+    Widget tinted({required Color tint, required Widget child}) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(tint.withValues(alpha: 0.22), scheme.surface),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: tint.withValues(alpha: 0.45)),
+          ),
+          child: child,
+        );
+
+    Widget label(IconData icon, String title) => Row(
+          children: [
+            Icon(icon, size: 18, color: scheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(title,
+                  style: text.labelLarge?.copyWith(
+                      color: scheme.primary, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        );
+
     List<Widget> structured(ReflectionParts p) {
       final name = ThinkingPatterns.nameOf(p.pattern);
       var i = 0;
       return [
-        block(
-          index: i++,
-          bar: MoodColors.peach,
-          icon: Symbols.favorite_rounded,
-          title: 'Acknowledgement',
-          body: SelectableText(p.acknowledgement),
-        ),
-        if (name != null)
-          block(
-            index: i++,
-            bar: MoodColors.rose,
-            icon: Symbols.psychology_alt_rounded,
-            title: 'A pattern that might be showing up',
-            body: Column(
+        // 1. The opening: large and warm, no box title.
+        reveal(
+          i++,
+          tinted(
+            tint: MoodColors.peach,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onSecondaryContainer,
-                      )),
+                label(Symbols.favorite_rounded, 'I hear you'),
+                const SizedBox(height: 10),
+                SelectableText(
+                  p.acknowledgement,
+                  style: text.titleMedium?.copyWith(height: 1.5, fontWeight: FontWeight.w600),
                 ),
-                if (p.patternNote != null) ...[
-                  const SizedBox(height: 8),
-                  SelectableText(p.patternNote!),
-                ],
-                const SizedBox(height: 6),
-                Text('This is only a suggestion, not a diagnosis.', style: muted),
               ],
             ),
           ),
+        ),
+        // 2. A pattern, as a small tag, only when one was found.
+        if (name != null)
+          reveal(
+            i++,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    label(Symbols.psychology_alt_rounded, 'A pattern that might be showing up'),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(name,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer)),
+                    ),
+                    if (p.patternNote != null) ...[
+                      const SizedBox(height: 10),
+                      SelectableText(p.patternNote!, style: const TextStyle(height: 1.45)),
+                    ],
+                    const SizedBox(height: 8),
+                    Text('Only a suggestion, not a diagnosis.', style: muted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        // 3. Questions: one list with thin dividers.
         if (p.questions.isNotEmpty)
-          block(
-            index: i++,
-            bar: MoodColors.sky,
-            icon: Symbols.help_rounded,
-            title: 'Questions to try',
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final q in p.questions)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SelectableText('• $q'),
-                  ),
-              ],
+          reveal(
+            i++,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    label(Symbols.help_rounded, 'Questions to sit with'),
+                    const SizedBox(height: 6),
+                    for (var q = 0; q < p.questions.length; q++) ...[
+                      if (q > 0)
+                        Divider(height: 1, color: scheme.outline.withValues(alpha: 0.25)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Icon(Symbols.chat_bubble_rounded,
+                                  size: 15, color: MoodColors.sky),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SelectableText(p.questions[q],
+                                  style: const TextStyle(height: 1.45)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
+        // 4. The balanced thought: set apart like a quote.
         if (p.balanced.isNotEmpty)
-          block(
-            index: i++,
-            bar: MoodColors.sage,
-            icon: Symbols.balance_rounded,
-            title: 'A more balanced thought',
-            body: SelectableText(p.balanced),
+          reveal(
+            i++,
+            tinted(
+              tint: MoodColors.sage,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  label(Symbols.balance_rounded, 'A more balanced thought'),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Symbols.format_quote_rounded,
+                          size: 28, color: scheme.primary.withValues(alpha: 0.6)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SelectableText(
+                          p.balanced,
+                          style: text.titleMedium?.copyWith(height: 1.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
+        // 5. One small step, with a filled icon so it reads as the action.
         if (p.nextStep.isNotEmpty)
-          block(
-            index: i++,
-            bar: MoodColors.butter,
-            icon: Symbols.flag_rounded,
-            title: 'One small next step',
-            body: SelectableText(p.nextStep),
+          reveal(
+            i++,
+            tinted(
+              tint: MoodColors.butter,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                    child: Icon(Symbols.flag_rounded, size: 20, color: scheme.onPrimary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('One small next step',
+                            style: text.labelLarge?.copyWith(
+                                color: scheme.primary, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 6),
+                        SelectableText(p.nextStep, style: const TextStyle(height: 1.45)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
       ];
     }
@@ -368,24 +479,12 @@ class _ReflectionPanelState extends State<ReflectionPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Support, not therapy: always visible (FR-22).
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Symbols.info_rounded, size: 18, color: scheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _label(r['source'] as String?),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.primary,
-                  ),
-                ),
-              ),
+              Text('Your reflection', style: text.titleLarge),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
@@ -418,20 +517,18 @@ class _ReflectionPanelState extends State<ReflectionPanel> {
           ),
         ),
         if (draft)
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              FilledButton.icon(
-                onPressed: _accept,
-                icon: const Icon(Symbols.check_rounded),
-                label: const Text('Accept'),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _accept,
+                  icon: const Icon(Symbols.check_rounded),
+                  label: const Text('Accept'),
+                ),
               ),
-              OutlinedButton.icon(
-                onPressed: _edit,
-                icon: const Icon(Symbols.edit_rounded),
-                label: const Text('Edit'),
-              ),
+              const SizedBox(width: 8),
+              OutlinedButton(onPressed: _edit, child: const Text('Edit')),
+              const SizedBox(width: 4),
               TextButton(onPressed: _dismiss, child: const Text('Dismiss')),
             ],
           )
@@ -510,7 +607,17 @@ class _ReflectionPanelState extends State<ReflectionPanel> {
             entryId: widget.entryId,
             patternId: r['thinking_pattern'] as String?,
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
+        // Support, not therapy: always visible (FR-22), as a quiet footnote.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Symbols.info_rounded, size: 14, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Expanded(child: Text(_label(r['source'] as String?), style: muted)),
+          ],
+        ),
+        const SizedBox(height: 6),
         Row(
           children: [
             Icon(Symbols.lock_rounded, size: 14, color: scheme.onSurfaceVariant),
