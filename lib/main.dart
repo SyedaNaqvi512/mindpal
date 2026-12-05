@@ -15,6 +15,7 @@ import 'features/auth/screens/auth_gate.dart';
 import 'features/auth/services/auth_service.dart';
 import 'features/learn/learn_language.dart';
 import 'core/widgets/responsive_frame.dart';
+import 'core/widgets/system_bars_inset.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,9 +69,10 @@ class MindPalApp extends ConsumerWidget {
       theme: AppTheme.build(lightPalette),
       darkTheme: AppTheme.build(AppPalette.midnightLavender),
       themeMode: mode,
-      builder: (context, child) =>
-          AppLockGate(
-        child: ResponsiveFrame(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppLockGate(
+        child: SystemBarsInset(
+          child: ResponsiveFrame(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       home: const AuthGate(),
     );

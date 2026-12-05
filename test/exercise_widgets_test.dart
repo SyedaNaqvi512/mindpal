@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindpal/features/exercises/models/exercise_catalog.dart';
+import 'package:mindpal/features/exercises/models/exercise_groups.dart';
+import 'package:mindpal/features/exercises/screens/exercise_group_screen.dart';
 import 'package:mindpal/features/exercises/screens/exercise_library_screen.dart';
 import 'package:mindpal/features/exercises/screens/exercise_runner_screen.dart';
 import 'package:mindpal/features/exercises/widgets/breathing_bubble.dart';
@@ -13,7 +15,7 @@ Widget _app(Widget child) => MaterialApp(home: child);
 void main() {
   setUp(() => reduceMotionSetting.value = false);
 
-  testWidgets('the library shows each exercise as a card with a Start button (FR-35)',
+  testWidgets('the library shows four groups, and a group lists its exercises with Start (FR-35)',
       (tester) async {
     tester.view.physicalSize = const Size(900, 8000);
     tester.view.devicePixelRatio = 1.0;
@@ -22,12 +24,30 @@ void main() {
     await tester.pumpWidget(_app(const ExerciseLibraryScreen()));
     await tester.pump();
 
-    for (final e in kExercises) {
-      expect(find.text(e.title), findsOneWidget, reason: e.title);
+    expect(kExerciseGroups.length, 4);
+    for (final g in kExerciseGroups) {
+      expect(find.text(g.title), findsOneWidget, reason: g.title);
     }
-    expect(find.text('Start'), findsNWidgets(kExercises.length));
     expect(find.text('Try something quick'), findsOneWidget);
     expect(find.textContaining('not therapy or treatment'), findsOneWidget);
+    // The exercises themselves are one tap deeper, not on this screen.
+    expect(find.text('Start'), findsNothing);
+  });
+
+  testWidgets('each group shows every one of its exercises as a card with a Start button (FR-35)',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 8000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final g in kExerciseGroups) {
+      await tester.pumpWidget(_app(ExerciseGroupScreen(group: g)));
+      await tester.pump();
+      for (final e in g.exercises) {
+        expect(find.text(e.title), findsOneWidget, reason: e.title);
+      }
+      expect(find.text('Start'), findsNWidgets(g.exercises.length), reason: g.title);
+    }
   });
 
   testWidgets('an exercise opens with an introduction, a time and the not-therapy label (FR-41, FR-51)',

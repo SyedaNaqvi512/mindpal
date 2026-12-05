@@ -22,6 +22,7 @@ import '../../insights/models/insights_calc.dart';
 import '../../journal/models/entry_format.dart';
 import '../../journal/models/mood.dart';
 import '../../exercises/screens/exercise_library_screen.dart';
+import '../../learn/learn_screen.dart';
 import '../../journal/widgets/entry_tile.dart';
 import '../../widget/widget_bridge.dart';
 
@@ -186,35 +187,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 12),
             FadeSlideIn(
-              press: true,
               delay: const Duration(milliseconds: 210),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ExerciseLibraryScreen()),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        _Badge(icon: Symbols.self_improvement_rounded),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Exercises', style: TextStyle(fontWeight: FontWeight.w700)),
-                              SizedBox(height: 2),
-                              Text('Short guided activities: sort, weigh, slide, breathe'),
-                            ],
-                          ),
-                        ),
-                        Icon(Symbols.chevron_right_rounded, color: scheme.primary),
-                      ],
+              child: IntrinsicHeight(
+                child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _ShortcutTile(
+                      icon: Symbols.self_improvement_rounded,
+                      title: 'Exercises',
+                      subtitle: 'Calm, untangle, be kind',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ExerciseLibraryScreen()),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _ShortcutTile(
+                      icon: Symbols.menu_book_rounded,
+                      title: 'Learn',
+                      subtitle: 'Short reads',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LearnScreen()),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               ),
             ),
             const SizedBox(height: 20),
@@ -547,6 +547,46 @@ class _Badge extends StatelessWidget {
         border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
       ),
       child: Icon(icon, color: scheme.primary),
+    );
+  }
+}
+
+/// A small square-ish shortcut card on Home.
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Badge(icon: icon),
+              const SizedBox(height: 10),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(subtitle,
+                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
