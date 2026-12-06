@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/database/database_service.dart';
+import '../../../core/key_value_store.dart';
 import '../../../core/user_scope.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../applock/services/app_lock_service.dart';
 import '../../auth/services/auth_service.dart';
+import '../../backup/services/backup_key_store.dart';
 import '../../consent/services/consent_service.dart';
 import '../../reminders/services/reminder_service.dart';
 import '../services/profile_store.dart';
@@ -73,6 +75,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       }
 
       // The server accepted the request. Now clear everything on this phone.
+      final accountId = UserScope.currentId;
+      if (accountId != null) {
+        await BackupKeyStore(const SecureKeyValueStore()).delete(accountId);
+      }
       await DatabaseService.deleteAllLocalData();
 
       // Disable the app lock and cancel any scheduled reminder.
