@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same, for the phone's dark mode: the Midnight Lavender background. -->
+    <color name="mindpal_splash">#FF15121F</color>
+</resources>
