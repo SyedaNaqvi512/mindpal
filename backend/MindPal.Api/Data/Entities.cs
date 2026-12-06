@@ -95,3 +95,16 @@ public class ExerciseEvent
     public string ExerciseType { get; set; } = "";
     public DateTime CreatedAt { get; set; }
 }
+
+// One encrypted backup per account (Part 13). The server stores the file exactly as the
+// phone made it and can not read it: the key never leaves the phone.
+public class UserBackup
+{
+    public Guid UserId { get; set; }
+    public int Revision { get; set; }                        // 1, 2, 3 ... one more on every save
+    public short SchemaVersion { get; set; }                 // version of the backup file format
+    public byte[] Data { get; set; } = [];
+    public int SizeBytes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}

@@ -101,6 +101,9 @@ public static class AccountEndpoints
             .Where(t => t.UserId == user.Id && t.UsedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), ct);
 
+        // The encrypted backup goes at once too; the rest follows with the purge job.
+        await db.UserBackups.Where(b => b.UserId == user.Id).ExecuteDeleteAsync(ct);
+
         await transaction.CommitAsync(ct);
 
         return Results.Accepted(value: new

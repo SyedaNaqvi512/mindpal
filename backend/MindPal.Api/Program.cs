@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MindPal.Api.Admin;
 using MindPal.Api.Auth;
+using MindPal.Api.Backup;
 using MindPal.Api.Consents;
 using MindPal.Api.Data;
 using MindPal.Api.Email;
@@ -33,7 +34,7 @@ else
     builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 }
 
-// Request body limit: 20 KB (SRS v1.1)
+// Request body limit: 20 KB (SRS v1.1). The backup upload raises it for itself only.
 builder.WebHost.ConfigureKestrel(o =>
     o.Limits.MaxRequestBodySize = 20 * 1024);
 
@@ -143,6 +144,13 @@ builder.Services.AddCors(o => o.AddPolicy("admin-portal", p =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+// Encrypted backup (Part 13)
+builder.Services.AddSingleton(
+    builder.Configuration.GetSection("Backup").Get<BackupOptions>() ?? new BackupOptions());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IBackupStore, EfBackupStore>();
+builder.Services.AddScoped<BackupService>();
+
 // Reflection service
 builder.Services.AddScoped<IReflectionEngine, GeminiReflectionEngine>();
 builder.Services.AddScoped<IFollowUpEngine, GeminiFollowUpEngine>();
@@ -209,6 +217,15 @@ builder.Services.AddRateLimiter(o =>
             {
                 PermitLimit = 60,
                 Window = TimeSpan.FromMinutes(1)
+            }));
+
+    o.AddPolicy("backup", c =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            c.User.FindFirst("sub")?.Value ?? Ip(c),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromHours(1)
             }));
 
     o.AddPolicy("reflect", c =>
@@ -304,6 +321,7 @@ app.MapConsents();
 app.MapReflection();
 app.MapFollowUp();
 app.MapAccount();
+app.MapBackup();
 app.MapFeedback();
 app.MapAdmin();
 

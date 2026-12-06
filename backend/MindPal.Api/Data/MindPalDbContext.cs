@@ -14,6 +14,7 @@ public class MindPalDbContext(DbContextOptions<MindPalDbContext> options) : DbCo
     public DbSet<ReflectionFeedback> ReflectionFeedback => Set<ReflectionFeedback>();
     public DbSet<SafetyEvent> SafetyEvents => Set<SafetyEvent>();
     public DbSet<ExerciseEvent> ExerciseEvents => Set<ExerciseEvent>();
+    public DbSet<UserBackup> UserBackups => Set<UserBackup>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -192,6 +193,23 @@ public class MindPalDbContext(DbContextOptions<MindPalDbContext> options) : DbCo
                 .HasDatabaseName("ix_exercise_events_created");
         });
 
+        // ---- user_backups (Part 13): one encrypted backup per account ----
+        b.Entity<UserBackup>(e =>
+        {
+            e.ToTable("user_backups", t =>
+            {
+                t.HasCheckConstraint("ck_user_backups_revision", "revision >= 1");
+                t.HasCheckConstraint("ck_user_backups_schema", "schema_version >= 1");
+                t.HasCheckConstraint("ck_user_backups_size", "size_bytes BETWEEN 1 AND 16777216");
+            });
+
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.Data).HasColumnType("bytea");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // Column names in snake_case, as in the Week 4 design.
         // Example: DisplayName -> display_name, Gender -> gender.
         foreach (var entity in b.Model.GetEntityTypes())
@@ -205,4 +223,4 @@ public class MindPalDbContext(DbContextOptions<MindPalDbContext> options) : DbCo
 
     private static string ToSnake(string name) =>
         Regex.Replace(name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
-}
+}
