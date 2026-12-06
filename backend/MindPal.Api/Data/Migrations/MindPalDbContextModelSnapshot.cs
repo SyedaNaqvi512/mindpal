@@ -494,6 +494,53 @@ namespace MindPal.Api.Data.Migrations
                     b.ToTable("user_activity_days", (string)null);
                 });
 
+            modelBuilder.Entity("MindPal.Api.Data.UserBackup", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<short>("SchemaVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("schema_version");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("user_backups", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_backups_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_user_backups_schema", "schema_version >= 1");
+
+                            t.HasCheckConstraint("ck_user_backups_size", "size_bytes BETWEEN 1 AND 16777216");
+                        });
+                });
+
             modelBuilder.Entity("MindPal.Api.Data.AiUsageLog", b =>
                 {
                     b.HasOne("MindPal.Api.Data.User", null)
@@ -546,6 +593,15 @@ namespace MindPal.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("MindPal.Api.Data.UserActivityDay", b =>
+                {
+                    b.HasOne("MindPal.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MindPal.Api.Data.UserBackup", b =>
                 {
                     b.HasOne("MindPal.Api.Data.User", null)
                         .WithMany()
