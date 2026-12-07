@@ -332,17 +332,33 @@ class AuthService {
     String method,
     String path, [
     Map<String, dynamic>? body,
-  ]) async {
+  ]) => _withRefresh(() => _send(method, path, body));
+
+  /// Like [authorizedRequest] but the body is raw bytes (the encrypted backup),
+  /// with its own headers and a longer wait for slow connections.
+  Future<http.Response> authorizedBytes(
+    String method,
+    String path, {
+    List<int>? bytes,
+    Map<String, String> headers = const {},
+    Duration timeout = const Duration(seconds: 90),
+  }) => _withRefresh(
+    () => _sendBytes(method, path, bytes, headers, timeout),
+  );
+
+  Future<http.Response> _withRefresh(
+    Future<http.Response> Function() send,
+  ) async {
     _access ??= await _storage.read(key: _kAccess);
     http.Response r;
     try {
-      r = await _send(method, path, body);
+      r = await send();
       if (r.statusCode == 401) {
         if (!await _refresh()) {
           await _clear();
           throw SessionExpiredException();
         }
-        r = await _send(method, path, body);
+        r = await send();
         if (r.statusCode == 401) {
           await _clear();
           throw SessionExpiredException();
@@ -385,6 +401,24 @@ class AuthService {
     final streamed = await _client
         .send(request)
         .timeout(const Duration(seconds: 20));
+    return http.Response.fromStream(streamed);
+  }
+
+  Future<http.Response> _sendBytes(
+    String method,
+    String path,
+    List<int>? bytes,
+    Map<String, String> headers,
+    Duration timeout,
+  ) async {
+    final request = http.Request(method, Uri.parse('$baseUrl$path'));
+    request.headers.addAll({
+      ..._json,
+      if (_access != null) 'Authorization': 'Bearer $_access',
+      ...headers,
+    });
+    if (bytes != null) request.bodyBytes = bytes;
+    final streamed = await _client.send(request).timeout(timeout);
     return http.Response.fromStream(streamed);
   }
 

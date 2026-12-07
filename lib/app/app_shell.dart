@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../core/motion/motion.dart';
 import '../core/theme/app_look.dart';
 import '../core/theme/app_tokens.dart';
+import '../features/backup/services/backup_auto.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/insights/screens/insights_screen.dart';
 import '../features/journal/screens/history_screen.dart';
@@ -32,18 +35,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // opened by the tap.
     _stopListening = WidgetBridge.instance.listen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openFromWidget());
+    _scheduleAutoBackup();
+  }
+
+  // Automatic weekly backup (Part 13d). It waits a little so it never competes
+  // with the app starting, and it does nothing unless the person turned it on.
+  Timer? _autoBackupTimer;
+
+  void _scheduleAutoBackup() {
+    _autoBackupTimer?.cancel();
+    _autoBackupTimer = Timer(const Duration(seconds: 20), AutoBackupRunner.run);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _autoBackupTimer?.cancel();
     _stopListening?.call();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _openFromWidget();
+    if (state == AppLifecycleState.resumed) {
+      _openFromWidget();
+      _scheduleAutoBackup();
+    }
   }
 
   /// Opens a new entry if the widget asked for one: with the tapped mood

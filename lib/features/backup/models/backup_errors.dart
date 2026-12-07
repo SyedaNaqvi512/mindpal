@@ -33,3 +33,18 @@ class BackupWrongAccountException extends BackupException {
     super.message = 'This backup belongs to a different account.',
   ]);
 }
+
+/// Another phone saved a newer backup first. [serverRevision] is the revision the
+/// server holds now.
+class BackupConflictException extends BackupException {
+  const BackupConflictException(this.serverRevision)
+      : super('A newer backup of this account already exists.');
+  final int serverRevision;
+}
+
+/// The server refused or could not do the request. The message is readable.
+class BackupServerException extends BackupException {
+  const BackupServerException(super.message, {this.status, this.code});
+  final int? status;
+  final String? code;
+}

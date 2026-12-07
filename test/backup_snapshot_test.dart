@@ -340,7 +340,9 @@ void main() {
       final at = DateTime.utc(2026, 12, 6, 10);
       await store.saveBackupState(account, revision: 4, at: at);
       expect(await store.loadRevision(account), 4);
-      expect(await store.loadLastBackupAt(account), at);
+      final back = await store.loadLastBackupAt(account);
+      expect(back, at.toLocal());
+      expect(back!.isUtc, isFalse); // shown in the phone's own time zone
       expect(await store.loadRevision(other), 0);
     });
 
