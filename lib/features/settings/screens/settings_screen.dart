@@ -17,6 +17,7 @@ import '../../account/services/profile_store.dart';
 import '../../account/widgets/avatar_image.dart';
 import '../../applock/widgets/app_lock_settings_tile.dart';
 import '../../auth/services/auth_service.dart';
+import '../../backup/screens/backup_screen.dart';
 import '../../consent/services/consent_service.dart';
 import '../../exercises/screens/exercise_progress_screen.dart';
 import '../../consent/widgets/consent_sheet.dart';
@@ -70,6 +71,9 @@ class SettingsScreen extends ConsumerWidget {
         _para('Your journal text stays on this phone, in an encrypted database.'),
         _para('The MindPal server keeps your account, sign-in tokens, consent '
             'records and simple counts. It does not keep your journal text.'),
+        _para('If you turn on backup, your data is encrypted on this phone before it '
+            'is uploaded. The server stores a file it cannot read. Only your '
+            'passphrase or recovery key opens it, and MindPal cannot reset them.'),
         _para('With Cloud AI, the entry you choose to reflect on is sent to an AI '
             'service to write the reflection. A safety check runs on your phone '
             'first, and you can withdraw permission at any time.'),
@@ -192,6 +196,12 @@ class SettingsScreen extends ConsumerWidget {
               title: 'App lock and AI consent',
               subtitle: 'PIN, fingerprint, and AI permission',
               onTap: () => open(const _PrivacyPage()),
+            ),
+            _MenuRow(
+              icon: Symbols.cloud_sync_rounded,
+              title: 'Backup and restore',
+              subtitle: 'Keep your journal safe on a new phone',
+              onTap: () => open(const BackupScreen()),
             ),
             _MenuRow(
               icon: Symbols.privacy_tip_rounded,
@@ -995,4 +1005,4 @@ class _AboutFact extends StatelessWidget {
       ),
     );
   }
-}
+}

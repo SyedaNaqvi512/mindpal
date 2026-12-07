@@ -121,6 +121,7 @@ The reminder is a local notification (flutter_local_notifications) with fixed, n
 ## D-18 Email delivery through Brevo's HTTPS API
 
 Verification and password-reset codes go through an `IEmailSender`. In deployment the sender is `BrevoEmailSender`, which calls Brevo's HTTPS API, as SRS section 2.7 requires, because the free web host blocks SMTP ports. `SmtpEmailSender` (Gmail) remains for local development only and is chosen with `Email:Provider` (default `Smtp`, deployment sets `Brevo`). Only the recipient address, display name and the message text are sent (TB-D); the code is never logged. Known limit of the free beta: mail sent from a Gmail address as sender may reach the spam folder, because Gmail's policy distrusts mail from its addresses sent by other servers. Reliable delivery needs a sender on a domain owned by the project with SPF/DKIM set up; this is planned before real users.
+
 ## D-19 Guided exercises (SRS 3.5)
 
 **SRS:** FR-35 to FR-53, FR-70 to FR-73.
@@ -213,9 +214,33 @@ Verification and password-reset codes go through an `IEmailSender`. In deploymen
 **Passwords:** `has_password` is false for accounts created with Google. They cannot use "Change password", but "Forgot password" (e-mailed code) lets them add one. Deleting such an account is confirmed with a fresh Google sign-in instead of a password; the server checks it is the same Google person.
 **App lock and privacy are unchanged:** the PIN, fingerprint and the encrypted journal live on the phone and do not depend on how the person signed in. The server stores only Google's id for the person and the e-mail, never a Google token, and Google never sees journal data. **Setup:** Google Cloud project, consent screen published ("In production", basic scopes only, so no Google review is needed), an Android client (package and SHA-1 of each signing key) and a Web client. The Web client id is not secret: it goes in `Google:ClientId` on the server and in `--dart-define=GOOGLE_SERVER_CLIENT_ID=` for the app. Without it the button is hidden and the app works as before.
 
-
 ## D-34 Part 11: every account has its own space on the phone
+
 **Problem found in testing:** the journal database, the PIN and the reminder settings were shared by everyone who signed in on the same phone, so account B saw account A's history. **Decision:** each account gets its own encrypted database file (`mindpal_<id>.db`) with its own key, its own PIN, recovery answers, fingerprint choice, reminder times and dismissed suggestions (keys end in the account id). History, streak and insights are computed from that database, so they follow automatically. Signing out only closes the space; the data stays and comes back when the same person signs in again. Delete account removes only that account's data. Phone-level settings (theme, language, reduce motion, onboarding) stay shared. **Upgrade rule:** data created before this update has no owner, so the first account that signs in after the update adopts it, once, and never over data an account already has. The id comes from the server (`user.id` / token `sub`) and is checked against a strict pattern before it is used in a file name. If no account is open, the database refuses to open instead of creating a shared one. **Also:** the PIN screen now draws the theme background, and the Google button uses the real Google "G" image.
 
 ## D-35 Part 12: information architecture
+
 **Problem:** long single-scroll screens (Settings with 8 sections, one long exercise list, a busy Home) felt unorganised. **Decision:** a screen shows only what is needed right now; the rest is one tap deeper, in named groups. Settings is a menu of five groups with sub-pages; Exercises are four groups by need; Home keeps mood, week, prompt, two shortcuts and recent entries. The reflection result is set out as a short note with different treatments per part, and its "AI, not therapy" label is a footnote (still always visible). After a reflection is shown the bottom bar offers Done only.
+
+## D-36: Encrypted cloud backup (Part 13)
+
+**Problem.** The journal lives only in an encrypted database on the phone. Uninstalling the app, or changing phone, deleted it for good.
+
+**Decision.** Add an optional, end-to-end encrypted backup. The phone encrypts; the server stores a file it can not read.
+
+**Design.**
+
+- One random 256-bit data key per account encrypts the backup (AES-256-GCM, random 96-bit nonce, header authenticated).
+- The data key is stored twice inside the file, locked by (a) the user's passphrase (PBKDF2-HMAC-SHA512, 210,000 rounds, random salt) and (b) a generated recovery key (160 random bits, HKDF-SHA256). Either unlocks it. Changing the passphrase keeps the data key and recovery key.
+- The file format has a version number and stores the round count, so settings can change without breaking old backups.
+- The server stores one backup per account, with a revision number. A save must state the revision it knew; otherwise 409. The check and write are one SQL statement, so two phones can not overwrite each other. The account comes from the sign-in token only.
+- Restore never overwrites silently: it unlocks first, shows what it holds and what it will replace, and runs as one transaction.
+- Not backed up: passwords, tokens, caches. Insights are recalculated.
+- Automatic weekly backup is optional, off by default, runs only while the app is open, only when something changed, and never replaces a newer backup from another phone.
+- Deleting the account deletes its backup immediately.
+
+**Why not plain server sync.** It would put readable journal text on the server and contradict the privacy promise (SRS data-protection requirements and the AI consent design).
+
+**Trade-off.** If the user loses both the passphrase and the recovery key, nobody can open the backup, including us. This is explained before backup is turned on and again after.
+
+**Rejected.** Argon2id (slow in pure Dart on phones, not benchmarked); native crypto plugin (extra build risk); background worker for the weekly backup (extra permissions and plugin).
