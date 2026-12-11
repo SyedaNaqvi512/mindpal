@@ -252,6 +252,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.UseSecurityHeaders();
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();

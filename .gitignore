@@ -50,3 +50,9 @@ android/build/
 
 backend/**/bin/
 backend/**/obj/
+
+# Test and coverage reports
+**/TestResults/
+**/coverage/
+*.cobertura.xml
+lcov.info
