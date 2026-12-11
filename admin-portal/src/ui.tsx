@@ -55,28 +55,24 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 // ---------- page frame ----------
-// A brand header like the one in the phone app; the content below overlaps it.
 export function Hero({ title, sub, children, extra }: { title: string; sub: string; children?: ReactNode; extra?: ReactNode }) {
   return (
-    <div className="hero">
-      <i className="c1" /><i className="c2" /><i className="c3" />
-      <div className="hero-in">
-        <div className="hero-text">
-          <h1>{title}</h1>
-          <p>{sub}</p>
-          {extra}
-        </div>
-        {children && <div className="hero-tools">{children}</div>}
+    <header className="phead">
+      <div>
+        <h1>{title}</h1>
+        <p>{sub}</p>
+        {extra}
       </div>
-    </div>
+      {children && <div className="phead-tools">{children}</div>}
+    </header>
   )
 }
 
-export function Card({ title, note, children, wide, icon }: { title: string; note?: string; children: ReactNode; wide?: boolean; icon?: string }) {
+export function Card({ title, note, children, wide }: { title: string; note?: string; children: ReactNode; wide?: boolean; icon?: string }) {
   return (
     <section className={`card${wide ? ' wide' : ''}`}>
       <header>
-        <h3>{icon && <span className="h-ico"><Icon name={icon} size={16} /></span>}{title}</h3>
+        <h3>{title}</h3>
         {note && <span className="note">{note}</span>}
       </header>
       {children}
@@ -84,28 +80,48 @@ export function Card({ title, note, children, wide, icon }: { title: string; not
   )
 }
 
+const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// Counts up once (about 0.7 s), then stays still.
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(reduced() ? value : 0)
+  const from = useRef(shown)
+  useEffect(() => {
+    if (reduced() || from.current === value) { setShown(value); from.current = value; return }
+    const start = from.current
+    const t0 = performance.now()
+    let raf = 0
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / 700)
+      const e = 1 - Math.pow(1 - p, 3)
+      setShown(Math.round(start + (value - start) * e))
+      if (p < 1) raf = requestAnimationFrame(step); else from.current = value
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{shown.toLocaleString('en-US')}</>
+}
+
 type Tone = 'violet' | 'ember' | 'teal' | 'rose' | 'good' | 'warn'
 
-export function Stat({ label, value, hint, icon, tone = 'violet', trend }: {
-  label: string; value: string | number; hint?: string; icon: string; tone?: Tone; trend?: DayCount[]
+export function Stat({ label, value, hint, tone = 'violet', trend }: {
+  label: string; value: string | number; hint?: string; icon?: string; tone?: Tone; trend?: DayCount[]
 }) {
   return (
     <div className={`stat t-${tone}`}>
-      <div className="stat-top">
-        <span className="badge"><Icon name={icon} size={20} /></span>
-        {trend && trend.length > 1 && (
-          <div className="spark" aria-hidden="true">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trend} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
-                <Area type="monotone" dataKey="count" stroke="var(--tone)" strokeWidth={2} fill="var(--tone)" fillOpacity={0.14} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-      <strong>{value}</strong>
-      <span className="label">{label}</span>
+      <span className="label"><i className="dot" />{label}</span>
+      <strong>{typeof value === 'number' ? <CountUp value={value} /> : value}</strong>
       {hint && <span className="hint">{hint}</span>}
+      {trend && trend.length > 1 && (
+        <div className="spark" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={trend} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
+              <Area type="monotone" dataKey="count" stroke="var(--tone)" strokeWidth={1.8} fill="var(--tone)" fillOpacity={0.12} isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </div>
   )
 }
@@ -113,7 +129,7 @@ export function Stat({ label, value, hint, icon, tone = 'violet', trend }: {
 export function State({ loading, error, retry, skeleton }: { loading: boolean; error: string | null; retry: () => void; skeleton?: 'stats' }) {
   if (loading) {
     return skeleton === 'stats'
-      ? <div className="stats lift" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="stat skel" />)}</div>
+      ? <div className="stats" aria-busy="true">{Array.from({ length: 4 }, (_, i) => <div key={i} className="stat skel" />)}</div>
       : <div className="state" aria-busy="true"><span className="spinner" /> Loading</div>
   }
   if (error) return (

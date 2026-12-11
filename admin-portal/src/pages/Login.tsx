@@ -24,7 +24,11 @@ export default function Login() {
   return (
     <main className="login">
       <section className="login-art">
-        <i className="c1" /><i className="c2" /><i className="c3" />
+        <svg className="ribbons" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 220 C120 160 200 260 320 200 S560 120 800 190 V300 H0Z" fill="#7b49a3" fillOpacity=".35" />
+          <path d="M0 250 C140 200 240 290 380 240 S600 170 800 230 V300 H0Z" fill="#f98c45" fillOpacity=".22" />
+          <path d="M0 275 C160 240 280 300 420 270 S650 230 800 265 V300 H0Z" fill="#3f9a8b" fillOpacity=".28" />
+        </svg>
         <div className="art-in">
           <img className="art-logo" src="/logo.png" width="84" height="84" alt="MindPal" />
           <h1>MindPal Admin</h1>

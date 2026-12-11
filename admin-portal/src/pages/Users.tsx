@@ -54,7 +54,7 @@ export default function Users() {
   return (
     <>
       <Hero title="Users" sub="Account details only. Journal entries are never stored on the server.">
-        <label className="hero-search"><Icon name="search" size={18} />
+        <label className="search"><Icon name="search" size={18} />
           <input type="search" placeholder="Search by email" aria-label="Search by email" value={input} onChange={(e) => setInput(e.target.value)} />
         </label>
       </Hero>
@@ -62,7 +62,7 @@ export default function Users() {
       <div className="body">
         <State loading={loading && !data} error={error} retry={reload} />
         {data && (
-          <section className="card flush lift">
+          <section className="card flush">
             <div className="card-bar">
               <h3>{search ? `Results for “${search}”` : 'All accounts'}</h3>
               <span className="note">{data.total} user{data.total === 1 ? '' : 's'}</span>

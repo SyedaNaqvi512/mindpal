@@ -19,7 +19,7 @@ export default function Ai() {
         <State loading={ai.loading && !ai.data} error={ai.error} retry={ai.reload} skeleton="stats" />
         {ai.data && (
           <>
-            <div className="stats lift">
+            <div className="stats">
               <Stat icon="spark" tone="violet" label="AI requests" value={ai.data.requests} trend={ai.data.requestsPerDay} />
               <Stat icon="bolt" tone="teal" label="Average response" value={`${(ai.data.averageMs / 1000).toFixed(1)} s`} hint="successful requests" />
               <Stat icon="alert" tone={ai.data.errors ? 'warn' : 'good'} label="Errors and timeouts" value={ai.data.errors} hint={ai.data.errors ? 'worth watching' : 'all clear'} />

@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from './auth'
 import { Icon } from './icons'
+import { applyTheme, loadTheme, type Theme } from './theme'
 
 export function Logo({ light }: { light?: boolean }) {
   return (
     <div className={`logo${light ? ' light' : ''}`}>
-      <img src="/logo.png" width="38" height="38" alt="" />
+      <img src="/logo.png" width="36" height="36" alt="" />
       <span>MindPal <em>Admin</em></span>
     </div>
   )
@@ -20,10 +21,20 @@ const links: [string, string, string][] = [
   ['/health', 'System health', 'pulse'],
 ]
 
+const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
+const themeLabel: Record<Theme, string> = { system: 'Theme: match device', light: 'Theme: light', dark: 'Theme: dark' }
+
 export default function Shell() {
   const { state, signOut } = useAuth()
   const [open, setOpen] = useState(false)
+  const [theme, setTheme] = useState<Theme>(loadTheme)
   const initial = (state.email ?? 'A')[0].toUpperCase()
+
+  function cycle() {
+    const t = nextTheme[theme]
+    setTheme(t)
+    applyTheme(t)
+  }
 
   return (
     <div className="shell">
@@ -33,7 +44,6 @@ export default function Shell() {
       </header>
 
       <aside className={`side${open ? ' open' : ''}`}>
-        <i className="sc1" /><i className="sc2" />
         <div className="side-logo"><Logo light /></div>
         <nav onClick={() => setOpen(false)} aria-label="Main">
           {links.map(([to, label, icon]) => (
@@ -46,7 +56,10 @@ export default function Shell() {
         <div className="side-foot">
           <span className="avatar">{initial}</span>
           <div className="who-me"><b>Administrator</b><span title={state.email}>{state.email}</span></div>
-          <button className="icon-btn light" onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="out" size={20} /></button>
+          <button className="icon-btn light" onClick={cycle} aria-label={themeLabel[theme]} title={themeLabel[theme]}>
+            <Icon name={theme === 'dark' ? 'moon' : theme === 'light' ? 'sun' : 'eye'} size={19} />
+          </button>
+          <button className="icon-btn light" onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="out" size={19} /></button>
         </div>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
