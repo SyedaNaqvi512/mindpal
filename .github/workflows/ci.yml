@@ -51,7 +51,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Test
         working-directory: backend
-        run: dotnet test backend/MindPal.Api.Tests/MindPal.Api.Tests.csproj --configuration Release
+        run: dotnet test MindPal.Api.Tests/MindPal.Api.Tests.csproj --configuration Release
       - name: Fail on known vulnerable packages
         working-directory: backend
         run: |
