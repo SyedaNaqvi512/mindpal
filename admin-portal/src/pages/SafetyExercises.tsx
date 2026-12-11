@@ -18,7 +18,7 @@ export default function SafetyExercises() {
       <div className="body">
         <State loading={sf.loading && !sf.data} error={sf.error} retry={sf.reload} skeleton="stats" />
         {sf.data && ex.data && (
-          <div className="stats lift two">
+          <div className="stats two">
             <Stat icon="heart" tone="rose" label="Safety screenings" value={sf.data.total} hint={`in the last ${sf.data.days} days`} trend={sf.data.perDay} />
             <Stat icon="check" tone="teal" label="Exercises completed" value={ex.data.total} hint="all time" />
           </div>

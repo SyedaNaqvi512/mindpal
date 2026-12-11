@@ -2,14 +2,17 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Res
 import type { DayCount } from './types'
 import { shortDate } from './ui'
 
+const axisDark = { fontSize: 12, fill: '#a995c4' }
+const DUR = 600
 const axis = { fontSize: 12, fill: 'var(--muted)' }
-const tip = { contentStyle: { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--text)' }, labelStyle: { color: 'var(--muted)' } }
+const tip = { contentStyle: { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--text)' }, labelStyle: { color: 'var(--muted)' } }
 
-export function DayArea({ data, color = 'var(--brand)', name }: { data: DayCount[]; color?: string; name: string }) {
+export function DayArea({ data, color = 'var(--brand)', name, dark, tall }: { data: DayCount[]; color?: string; name: string; dark?: boolean; tall?: boolean }) {
+  const ax = dark ? axisDark : axis
   const d = data.map((x) => ({ ...x, label: shortDate(x.date) }))
   const id = 'g' + name.replace(/\W/g, '')
   return (
-    <div className="chart" role="img" aria-label={`${name} per day`}>
+    <div className={`chart${tall ? ' tall' : ''}`} role="img" aria-label={`${name} per day`}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={d} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <defs>
@@ -18,11 +21,11 @@ export function DayArea({ data, color = 'var(--brand)', name }: { data: DayCount
               <stop offset="100%" stopColor={color} stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="var(--line)" vertical={false} />
-          <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} minTickGap={18} />
-          <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
+          <CartesianGrid stroke={dark ? 'rgba(255,255,255,.1)' : 'var(--line)'} vertical={false} />
+          <XAxis dataKey="label" tick={ax} tickLine={false} axisLine={false} minTickGap={18} />
+          <YAxis tick={ax} tickLine={false} axisLine={false} allowDecimals={false} />
           <Tooltip {...tip} formatter={(v) => [v as number, name]} />
-          <Area type="monotone" dataKey="count" stroke={color} strokeWidth={2.5} fill={`url(#${id})`} />
+          <Area type="monotone" dataKey="count" stroke={color} strokeWidth={2.5} fill={`url(#${id})`} animationDuration={DUR} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -39,7 +42,7 @@ export function DayBars({ data, color = 'var(--brand)', name }: { data: DayCount
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} minTickGap={18} />
           <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
           <Tooltip {...tip} cursor={{ fill: 'var(--hover)' }} formatter={(v) => [v as number, name]} />
-          <Bar dataKey="count" fill={color} radius={[5, 5, 0, 0]} />
+          <Bar dataKey="count" fill={color} radius={[5, 5, 0, 0]} animationDuration={DUR} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -56,7 +59,7 @@ export function HBars({ items, color = 'var(--brand)' }: { items: { label: strin
           <XAxis type="number" tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
           <YAxis type="category" dataKey="label" width={118} tick={axis} tickLine={false} axisLine={false} />
           <Tooltip {...tip} cursor={{ fill: 'var(--hover)' }} />
-          <Bar dataKey="count" fill={color} radius={[0, 5, 5, 0]} />
+          <Bar dataKey="count" fill={color} radius={[0, 5, 5, 0]} animationDuration={DUR} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -69,7 +72,7 @@ export function Donut({ helpful, notHelpful }: { helpful: number; notHelpful: nu
     <div className="chart donut" role="img" aria-label="Helpful versus not helpful">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie data={data} dataKey="v" innerRadius="62%" outerRadius="88%" paddingAngle={3} stroke="none">
+          <Pie data={data} dataKey="v" innerRadius="62%" outerRadius="88%" paddingAngle={3} stroke="none" animationDuration={DUR}>
             {data.map((d) => <Cell key={d.name} fill={d.c} />)}
           </Pie>
           <Tooltip {...tip} />
