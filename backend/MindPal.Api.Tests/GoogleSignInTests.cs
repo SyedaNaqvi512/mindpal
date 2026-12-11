@@ -11,14 +11,22 @@ public class GoogleSignInTests
 {
     private const string ClientId = "web-client-1.apps.googleusercontent.com";
 
-    private sealed class FakeKeys(params SecurityKey[] known) : IGoogleKeyProvider
+    private sealed class FakeKeys : IGoogleKeyProvider
     {
+        private readonly SecurityKey[] _known;
+
+        public FakeKeys(params SecurityKey[] known)
+        {
+            _known = known;
+            AfterRefresh = known;
+        }
+
         public int Refreshes;
-        public SecurityKey[] AfterRefresh = known;
+        public SecurityKey[] AfterRefresh;
         public Task<IReadOnlyList<SecurityKey>> GetKeysAsync(bool refresh, CancellationToken ct)
         {
             if (refresh) { Refreshes++; return Task.FromResult<IReadOnlyList<SecurityKey>>(AfterRefresh); }
-            return Task.FromResult<IReadOnlyList<SecurityKey>>(known);
+            return Task.FromResult<IReadOnlyList<SecurityKey>>(_known);
         }
     }
 
