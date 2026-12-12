@@ -18,6 +18,12 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hosts such as Render give the database as a URL (postgres://user:pass@host/db).
+// Npgsql needs key=value text, so a URL is converted here, before anything reads it.
+var rawConnection = builder.Configuration.GetConnectionString("MindPal");
+if (!string.IsNullOrWhiteSpace(rawConnection))
+    builder.Configuration["ConnectionStrings:MindPal"] = DatabaseUrl.ToNpgsql(rawConnection);
+
 builder.Services.AddHttpClient();
 
 // Email: Brevo HTTPS API when Email:Provider is "Brevo" (deployment),
@@ -247,6 +253,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+
+    // How many proxy hops to trust. 1 is safe for a single proxy. If every user
+    // seems to share one address behind the host's proxies, raise it with the
+    // setting ForwardedHeaders__ForwardLimit (see DEPLOYMENT.md).
+    o.ForwardLimit = builder.Configuration.GetValue<int?>("ForwardedHeaders:ForwardLimit") ?? 1;
 });
 
 builder.Services.AddOpenApi();
@@ -255,6 +266,18 @@ var app = builder.Build();
 app.UseSecurityHeaders();
 
 app.UseForwardedHeaders();
+
+// Tell browsers to use HTTPS only (the header is sent only on HTTPS requests).
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+
+// Creates or updates the database tables when the service starts. Off by default;
+// the host turns it on with Database__MigrateOnStart=true.
+if (builder.Configuration.GetValue<bool>("Database:MigrateOnStart"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<MindPalDbContext>().Database.Migrate();
+}
 app.UseExceptionHandler();
 app.UseCors("admin-portal");
 app.UseRateLimiter();
