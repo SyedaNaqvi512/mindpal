@@ -1,0 +1,66 @@
+name: Deploy
+
+# Runs only after the CI workflow has passed on main (or when started by hand).
+# Render's own auto-deploy must be switched off, so this is the only way the API ships.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy API and check production
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      API_URL: https://mindpal-api.onrender.com
+      PORTAL_URL: https://mindpal-admin.vercel.app
+    steps:
+      - name: Trigger the Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "Secret RENDER_DEPLOY_HOOK_URL is missing."; exit 1; fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Deploy requested."
+
+      - name: Wait for the new version to start building
+        run: sleep 90
+
+      - name: Wait until the API and database are healthy
+        run: |
+          ok=0
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$API_URL/health/db" || true)
+            echo "attempt $i: /health/db -> $code"
+            if [ "$code" = "200" ]; then ok=1; break; fi
+            sleep 15
+          done
+          [ "$ok" = "1" ] || { echo "The API did not become healthy in time."; exit 1; }
+
+      - name: Production health checks
+        run: |
+          check() { # name expected actual
+            if [ "$2" = "$3" ]; then echo "PASS $1 ($3)"; else echo "FAIL $1 (expected $2, got $3)"; fail=1; fi
+          }
+          fail=0
+          check "GET /health"        200 "$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$API_URL/health")"
+          check "GET /health/db"     200 "$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$API_URL/health/db")"
+          check "GET /health/ready"  200 "$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$API_URL/health/ready")"
+          check "GET /me (no token)" 401 "$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$API_URL/me")"
+          check "GET /admin/overview (no token)" 401 "$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$API_URL/admin/overview")"
+          headers=$(curl -s -D - -o /dev/null -m 60 "$API_URL/health")
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff' && echo "PASS nosniff header" || { echo "FAIL nosniff header"; fail=1; }
+          echo "$headers" | grep -qi '^strict-transport-security:' && echo "PASS HSTS header" || { echo "FAIL HSTS header"; fail=1; }
+          check "Admin portal opens" 200 "$(curl -s -o /dev/null -m 60 -L -w '%{http_code}' "$PORTAL_URL")"
+          exit $fail
