@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (that file is git-ignored) and fill it in.
+# Never commit key.properties or the .jks keystore, and never share them.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+# Use forward slashes, even on Windows.
+storeFile=C:/Users/YOUR_NAME/mindpal-upload-keystore.jks
