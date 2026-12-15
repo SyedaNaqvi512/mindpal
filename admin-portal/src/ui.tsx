@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Area, AreaChart, ResponsiveContainer } from 'recharts'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import type { DayCount } from './types'
+
+// The chart library is large, so the small trend line loads only when a page needs it.
+const Spark = lazy(() => import('./Spark'))
 
 // ---------- toasts ----------
 type Toast = { id: number; text: string; kind: 'ok' | 'error' }
@@ -115,11 +117,7 @@ export function Stat({ label, value, hint, tone = 'violet', trend }: {
       {hint && <span className="hint">{hint}</span>}
       {trend && trend.length > 1 && (
         <div className="spark" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={trend} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
-              <Area type="monotone" dataKey="count" stroke="var(--tone)" strokeWidth={1.8} fill="var(--tone)" fillOpacity={0.12} isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
+          <Suspense fallback={null}><Spark data={trend} /></Suspense>
         </div>
       )}
     </div>
